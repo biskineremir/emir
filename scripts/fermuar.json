@@ -1,0 +1,28 @@
+{
+  "slug": "fermuar",
+  "series": "NASIL ÇALIŞIR?",
+  "voice": "tr-TR-AhmetNeural",
+  "rate": "+8%",
+  "accent": "#FF8A3D",
+  "scenes": [
+    {"type": "hook", "show": "Bu küçük parça\nnasıl kilitleniyor?",
+     "say": "Her gün kullandığın fermuar aslında çok zekice bir kilit. Peki nasıl kapanıyor?"},
+    {"type": "text", "show": "Her diş = bir çıkıntı + bir oyuk",
+     "say": "Fermuarın her dişinin üstünde bir çıkıntı, altında bir oyuk var. Bir dişin çıkıntısı, karşıdaki dişin oyuğuna oturuyor."},
+    {"type": "steps", "show": "Asıl kahraman: kızak",
+     "items": ["İçi Y şeklinde bir kanal", "Dişleri açıyla yaklaştırır", "Dişler sırayla kenetlenir"],
+     "say": "Asıl kahraman şu küçük kızak. İçi Y harfi şeklinde. Yukarı çektiğinde iki sıradaki dişleri açıyla yaklaştırıyor ve dişler sırayla birbirine kenetleniyor."},
+    {"type": "text", "show": "Açarken: içerideki kama dişleri ayırır",
+     "say": "Aşağı çektiğinde ise kızağın içindeki kama, dişleri tek tek birbirinden ayırıyor."},
+    {"type": "fact", "big": "YKK", "show": "Yoshida Kogyo Kabushikikaisha",
+     "say": "Fermuarına bak, büyük ihtimalle YKK yazıyor. Bu, dünyanın en büyük fermuar üreticisi olan Japon şirketinin adının baş harfleri."},
+    {"type": "outro", "show": "Sırada hangisi?\nYorumlara yaz!",
+     "say": "Sırada hangi eşyanın sırrını çözelim? Yorumlara yaz."}
+  ],
+  "publish": {
+    "title": "Fermuar Nasıl Kilitleniyor? 🤐",
+    "description": "Her gün kullandığın fermuar aslında çok zekice bir kilit. Üzerindeki YKK ne demek?",
+    "instagram": "Fermuarındaki YKK ne demek biliyor musun? 🤐 Cevap videoda. Kaydet, sonra birine gönder!",
+    "hashtags": ["#nasılçalışır", "#bunubiliyormuydun", "#fermuar", "#mühendislik", "#bilim"]
+  }
+}

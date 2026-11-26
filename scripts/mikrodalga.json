@@ -1,0 +1,28 @@
+{
+  "slug": "mikrodalga",
+  "series": "NASIL ÇALIŞIR?",
+  "voice": "tr-TR-AhmetNeural",
+  "rate": "+8%",
+  "accent": "#FFD23F",
+  "scenes": [
+    {"type": "hook", "show": "Ateş yok.\nPeki nasıl ısınıyor?",
+     "say": "Mikrodalga fırın yemeğini ateş olmadan nasıl ısıtıyor? Cevap, yemeğin içindeki suda saklı."},
+    {"type": "fact", "big": "2,45 GHz", "show": "Saniyede yaklaşık 2,45 milyar kez yön değiştiren dalgalar",
+     "say": "Fırının içindeki magnetron, saniyede yaklaşık iki buçuk milyar kez yön değiştiren dalgalar üretir."},
+    {"type": "steps", "show": "İçeride ne oluyor?",
+     "items": ["Dalgalar yemeğe çarpar", "Su molekülleri dönmeye çalışır", "Sürtünme ısıya dönüşür"],
+     "say": "Su molekülleri minik mıknatıslar gibidir. Dalga yön değiştirdikçe onlar da dönmeye çalışır, birbirine çarpar ve bu hareket ısıya dönüşür."},
+    {"type": "compare", "wrong": "Yemeği içten dışa ısıtır", "right": "Dalga birkaç santim girer, ortası sonradan ısınır",
+     "say": "Peki içten dışa mı ısıtır? Hayır. Dalgalar yemeğe sadece birkaç santim girer. Ortası sonradan ısınır, o yüzden bazen soğuk kalır."},
+    {"type": "text", "show": "Kapıdaki delikli ızgara aslında bir kalkan",
+     "say": "Kapıdaki delikli ızgara ise bir kalkan. Delikler dalganın boyundan çok küçük, bu yüzden mikrodalga geçemez ama ışık geçer."},
+    {"type": "outro", "show": "Sıradaki cihazı\nsen seç!", "sub": "Yorumlara yaz",
+     "say": "Sırada hangi cihazın sırrını çözelim? Yorumlara yaz."}
+  ],
+  "publish": {
+    "title": "Mikrodalga Fırın Yemeği Nasıl Isıtır? 🔥",
+    "description": "Ateş yok, rezistans yok… Peki mikrodalga yemeği nasıl ısıtıyor? 45 saniyede anlattık.",
+    "instagram": "Ateş yok, rezistans yok… Peki mikrodalga yemeği nasıl ısıtıyor? 🔥 Kaydet, sonra birine gönder 👀",
+    "hashtags": ["#nasılçalışır", "#bilim", "#mikrodalga", "#bunubiliyormuydun", "#öğren"]
+  }
+}

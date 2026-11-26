@@ -1,0 +1,28 @@
+{
+  "slug": "dokunmatik-ekran",
+  "series": "NASIL ÇALIŞIR?",
+  "voice": "tr-TR-EmelNeural",
+  "rate": "+8%",
+  "accent": "#4FD1FF",
+  "scenes": [
+    {"type": "hook", "show": "Eldivenle neden\nçalışmıyor?",
+     "say": "Eldivenle telefonuna dokununca neden hiçbir şey olmuyor? Çünkü ekran parmağını değil, elektriğini hissediyor."},
+    {"type": "text", "show": "Camın altında görünmez bir ızgara var",
+     "say": "Ekran camının altında, gözle görünmeyen ince iletken çizgilerden oluşan bir ızgara var. Bu ızgarada sürekli küçük bir elektrik alanı bulunuyor."},
+    {"type": "steps", "show": "Dokunduğunda",
+     "items": ["Parmağın elektriği iletir", "O noktadaki yük değişir", "Çip konumu hesaplar"],
+     "say": "Vücudun elektriği iletir. Parmağın ekrana değince o noktadaki yük değişir. Telefonun çipi ızgarayı saniyede defalarca tarar ve dokunduğun yeri bulur."},
+    {"type": "compare", "wrong": "Ekran baskıyı algılar", "right": "Ekran elektrikteki değişimi algılar",
+     "say": "Yani ekran bastırmanı değil, iletken olmanı bekler. Kumaş eldiven yalıtkandır, o yüzden çalışmaz."},
+    {"type": "text", "show": "İletken her şey işe yarar. Sosis bile!",
+     "say": "İşin ilginç yanı, iletken olan her şey işe yarar. Güney Kore'de kışın bazı insanların telefonu sosisle kullandığı haberleri bile çıkmıştı."},
+    {"type": "outro", "show": "Takip et,\nsıradaki sırrı kaçırma", "sub": "Her gün bir cihaz",
+     "say": "Her gün kullandığın bir şeyin sırrı için takipte kal."}
+  ],
+  "publish": {
+    "title": "Telefon Ekranı Eldivenle Neden Çalışmaz? 📱",
+    "description": "Dokunmatik ekran parmağını değil, elektriğini hissediyor. Kapasitif ekranın sırrı 40 saniyede.",
+    "instagram": "Eldivenle telefon neden çalışmaz? 🧤📱 Cevap şaşırtabilir. Kaydet ve bilmeyen birine gönder!",
+    "hashtags": ["#nasılçalışır", "#teknoloji", "#telefon", "#bunubiliyormuydun", "#bilim"]
+  }
+}
