@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pardon Lambası – Ayar</title>
+<style>
+  :root { --bg:#f6f4f0; --kart:#fff; --yazi:#1d1b18; --soluk:#6b665e; --cizgi:#e4e0d8; --vurgu:#c2410c; --mavi:#1d4ed8; --kirmizi:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15140f; --kart:#1f1d18; --yazi:#f2efe8; --soluk:#a39d92; --cizgi:#353128; --vurgu:#fb923c; --mavi:#60a5fa; --kirmizi:#f87171; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--yazi);
+         padding:16px 16px calc(24px + env(safe-area-inset-bottom)); max-width:560px; margin-inline:auto; }
+  h1 { font-size:22px; margin:4px 0 2px; }
+  .alt { color:var(--soluk); font-size:14px; margin:0 0 14px; }
+  section { background:var(--kart); border:1px solid var(--cizgi); border-radius:14px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:15px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--soluk); }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  label:first-of-type { margin-top:0; }
+  .satir { display:flex; gap:10px; align-items:center; }
+  .satir > * { flex:1; }
+  input[type=range] { width:100%; accent-color:var(--vurgu); }
+  input[type=text], input[type=number], input[type=password] { width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--cizgi); background:transparent; color:inherit; }
+  input[type=color] { width:56px; height:44px; flex:0 0 56px; border:none; background:none; padding:0; }
+  .deger { flex:0 0 64px; text-align:right; font-variant-numeric:tabular-nums; color:var(--soluk); }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:12px 14px; background:var(--vurgu); color:#fff; width:100%; }
+  button.ikincil { background:transparent; color:var(--yazi); border:1px solid var(--cizgi); }
+  button.tehlike { background:var(--kirmizi); }
+  button:disabled { opacity:.45; }
+  .izgara { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .durum { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
+  .durum div { border:1px solid var(--cizgi); border-radius:10px; padding:8px 4px; }
+  .durum b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .durum span { font-size:12px; color:var(--soluk); }
+  .ornek { height:28px; border-radius:8px; border:1px solid var(--cizgi); margin-top:8px; }
+  .anahtar { display:flex; justify-content:space-between; align-items:center; margin-top:12px; font-weight:600; }
+  .anahtar input { width:22px; height:22px; accent-color:var(--vurgu); }
+  progress { width:100%; height:14px; margin-top:10px; }
+  #log { font:12px/1.4 ui-monospace, Menlo, monospace; white-space:pre-wrap; color:var(--soluk); max-height:140px; overflow:auto; margin:0; }
+  .gizli { display:none !important; }
+  .not { font-size:13px; color:var(--soluk); margin:8px 0 0; }
+  .uyari { background:#fef3c7; color:#78350f; border-radius:10px; padding:10px; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>Pardon Lambası</h1>
+<p class="alt" id="baslikAlt">Bağlı değil</p>
+
+<div id="destekYok" class="uyari gizli">
+  Bu tarayıcı Bluetooth'u desteklemiyor. iPhone'da App Store'dan <b>Bluefy</b> tarayıcısını kurup bu sayfayı onunla aç.
+  Android'de Chrome kullan.
+</div>
+
+<section id="bolumBaglan">
+  <h2>Bağlantı</h2>
+  <button id="btnBaglan">Lambaya bağlan</button>
+  <p class="not">Lamba sadece şu durumlarda görünür: açıldıktan sonraki ilk 3 dakika, istasyondayken
+     veya lambayı hızlıca <b>3 kez ters çevirip düzelttikten</b> sonra (lamba mavi yanıp söner, 3 dk görünür).</p>
+  <div id="pinAlani" class="gizli">
+    <label for="pin">PIN</label>
+    <div class="satir"><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="İlk PIN: 1234"><button id="btnPin" style="flex:0 0 110px">Gir</button></div>
+  </div>
+</section>
+
+<section id="bolumDurum" class="gizli">
+  <h2>Durum</h2>
+  <div class="durum">
+    <div><b id="dPil">–</b><span>Pil</span></div>
+    <div><b id="dMod">–</b><span>Mod</span></div>
+    <div><b id="dFw">–</b><span>Yazılım</span></div>
+  </div>
+</section>
+
+<section id="bolumAyar" class="gizli">
+  <h2>Işık</h2>
+  <label for="sariRenk">Sarı ışığın tonu</label>
+  <div class="satir"><input id="sariRenk" type="color" value="#ff6211"><span class="not" style="margin:0">Dokun ve rengi seç. Parlaklığı aşağıdan ayarla.</span></div>
+  <label for="sariParlak">Sarı parlaklık</label>
+  <div class="satir"><input id="sariParlak" type="range" min="0" max="255"><span class="deger" id="vSariParlak"></span></div>
+  <div class="ornek" id="sariOrnek"></div>
+  <label for="kirmiziParlak">Kırmızı (çağrı) parlaklık</label>
+  <div class="satir"><input id="kirmiziParlak" type="range" min="10" max="255"><span class="deger" id="vKirmiziParlak"></span></div>
+  <label for="led">LED sayısı (çubuk × 8)</label>
+  <div class="satir"><input id="led" type="range" min="8" max="64" step="8"><span class="deger" id="vLed"></span></div>
+</section>
+
+<section id="bolumDavranis" class="gizli">
+  <h2>Davranış</h2>
+  <div class="anahtar"><span>Ses açık</span><input id="ses" type="checkbox"></div>
+  <label for="onay">Ters çevirme onay süresi</label>
+  <div class="satir"><input id="onay" type="range" min="500" max="5000" step="100"><span class="deger" id="vOnay"></span></div>
+  <label for="gec">Çağrı ne kadar sürünce hızlansın</label>
+  <div class="satir"><input id="gec" type="range" min="30" max="1800" step="30"><span class="deger" id="vGec"></span></div>
+  <label for="ad">Masa adı / numarası</label>
+  <input id="ad" type="text" maxlength="20" placeholder="Masa 1">
+  <p class="not">Bluetooth'ta "Pardon Masa 1" gibi görünür. En fazla 20 karakter.</p>
+  <label for="yeniPin">Yeni PIN (isteğe bağlı, 4–8 rakam)</label>
+  <div class="satir"><input id="yeniPin" type="text" inputmode="numeric" maxlength="8"><button id="btnPinDegis" class="ikincil" style="flex:0 0 110px">Değiştir</button></div>
+  <p class="not">Ayarlar değiştirdiğin anda lambaya gider ve kalıcı olarak kaydedilir.</p>
+</section>
+
+<section id="bolumKomut" class="gizli">
+  <h2>İşlemler</h2>
+  <div class="izgara">
+    <button id="btnBul" class="ikincil">Lambayı bul</button>
+    <button id="btnYeniden" class="ikincil">Yeniden başlat</button>
+    <button id="btnVarsayilan" class="ikincil">Varsayılana dön</button>
+    <button id="btnKapat" class="tehlike">Kapat (uyku)</button>
+  </div>
+  <p class="not">Kapalı lambayı açmak için: ters çevir, ~3 saniye bekle, düzelt. Ya da istasyona koy.</p>
+</section>
+
+<section id="bolumOta" class="gizli">
+  <h2>Yazılım güncelleme</h2>
+  <input id="dosya" type="file" accept=".bin">
+  <p class="not"><b>pardon_v3_bluetooth_guncelleme.bin</b> gibi bir dosya seç. Güncelleme 2–4 dakika sürer;
+     bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
+  <button id="btnOta" disabled>Güncellemeyi yükle</button>
+  <progress id="otaBar" class="gizli" value="0" max="1"></progress>
+  <p class="not" id="otaYazi"></p>
+</section>
+
+<section>
+  <h2>Kayıt</h2>
+  <pre id="log"></pre>
+</section>
+
+<script>
+const SERVIS = '7a6b0001-5c1e-4b8e-9f3a-2d1c0e7f9a10';
+const U = { ayar:'7a6b0002-5c1e-4b8e-9f3a-2d1c0e7f9a10', durum:'7a6b0003-5c1e-4b8e-9f3a-2d1c0e7f9a10',
+            komut:'7a6b0004-5c1e-4b8e-9f3a-2d1c0e7f9a10', ota:'7a6b0005-5c1e-4b8e-9f3a-2d1c0e7f9a10' };
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+let cihaz, ch = {}, bekleyenler = [], kuyruk = Promise.resolve(), otaSuruyor = false;
+
+function log(s) { const l = $('log'); l.textContent = new Date().toLocaleTimeString() + '  ' + s + '\n' + l.textContent; }
+function goster(id, evet) { $(id).classList.toggle('gizli', !evet); }
+function ayristir(m) { const o = {}; m.split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); }); return o; }
+
+// Bluetooth'a yazmaları sıraya koy (aynı anda iki GATT işlemi hata verir)
+function sirala(fn) { const p = kuyruk.then(fn, fn); kuyruk = p.catch(() => {}); return p; }
+function yaz(c, veri) {
+  const d = typeof veri === 'string' ? enc.encode(veri) : veri;
+  return sirala(() => c.writeValueWithResponse ? c.writeValueWithResponse(d) : c.writeValue(d));
+}
+function komut(s) { return yaz(ch.komut, s); }
+function bekle(onEk, ms = 8000) {
+  return new Promise((coz, red) => {
+    const b = { onEk, coz, red };
+    b.t = setTimeout(() => { bekleyenler = bekleyenler.filter(x => x !== b); red(new Error('Zaman aşımı: ' + onEk)); }, ms);
+    bekleyenler.push(b);
+  });
+}
+
+if (!navigator.bluetooth) { goster('destekYok', true); $('btnBaglan').disabled = true; }
+
+$('btnBaglan').onclick = async () => {
+  try {
+    cihaz = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVIS] }, { namePrefix: 'Pardon' }], optionalServices: [SERVIS] });
+    cihaz.addEventListener('gattserverdisconnected', koptu);
+    log('Bağlanılıyor: ' + (cihaz.name || '?'));
+    const sunucu = await cihaz.gatt.connect();
+    const s = await sunucu.getPrimaryService(SERVIS);
+    for (const k in U) ch[k] = await s.getCharacteristic(U[k]);
+    ch.komut.addEventListener('characteristicvaluechanged', e => cevapGeldi(dec.decode(e.target.value)));
+    ch.durum.addEventListener('characteristicvaluechanged', e => durumGeldi(dec.decode(e.target.value)));
+    await ch.komut.startNotifications();
+    await ch.durum.startNotifications();
+    $('baslikAlt').textContent = (cihaz.name || 'Lamba') + ' – bağlı';
+    $('btnBaglan').textContent = 'Bağlantıyı kes';
+    $('btnBaglan').onclick = () => cihaz.gatt.disconnect();
+    goster('pinAlani', true);
+    durumGeldi(dec.decode(await ch.durum.readValue()));
+    const kayitli = localStorage.getItem('pardonPin');
+    if (kayitli) { $('pin').value = kayitli; pinGir(); } else $('pin').focus();
+  } catch (e) { log('Bağlanamadı: ' + e.message); }
+};
+
+function koptu() {
+  log('Bağlantı koptu');
+  $('baslikAlt').textContent = 'Bağlı değil';
+  ['pinAlani', 'bolumDurum', 'bolumAyar', 'bolumDavranis', 'bolumKomut', 'bolumOta'].forEach(id => goster(id, false));
+  $('btnBaglan').textContent = 'Lambaya bağlan';
+  location.reload();
+}
+
+function cevapGeldi(s) {
+  log('Lamba: ' + s);
+  bekleyenler.filter(b => s.startsWith(b.onEk) || s.startsWith('HATA')).forEach(b => {
+    clearTimeout(b.t); bekleyenler = bekleyenler.filter(x => x !== b);
+    s.startsWith('HATA') && !b.onEk.startsWith('HATA') ? b.red(new Error(s)) : b.coz(s);
+  });
+}
+
+function durumGeldi(s) {
+  const d = ayristir(s);
+  if (d.pil) $('dPil').textContent = d.pil + ' V';
+  if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj' }[d.mod] || d.mod;
+}
+
+$('btnPin').onclick = pinGir;
+async function pinGir() {
+  try {
+    const p = $('pin').value.trim();
+    const cevap = bekle('OK:PIN');
+    await komut('PIN:' + p);
+    await cevap;
+    localStorage.setItem('pardonPin', p);
+    goster('pinAlani', false);
+    await ayarlariOku();
+    ['bolumDurum', 'bolumAyar', 'bolumDavranis', 'bolumKomut', 'bolumOta'].forEach(id => goster(id, true));
+  } catch (e) { log('PIN kabul edilmedi'); localStorage.removeItem('pardonPin'); }
+}
+
+async function ayarlariOku() {
+  const a = ayristir(dec.decode(await sirala(() => ch.ayar.readValue())));
+  const hex = n => (+n).toString(16).padStart(2, '0');
+  $('sariRenk').value = '#' + hex(a.sr) + hex(a.sg) + hex(a.sb);
+  $('sariParlak').value = a.sp; $('kirmiziParlak').value = a.kp;
+  $('led').value = a.led; $('ses').checked = a.ses === '1';
+  $('onay').value = a.onay; $('gec').value = a.gec; $('ad').value = a.ad || '';
+  $('dFw').textContent = a.fw || '–';
+  degerleriYaz();
+}
+
+function degerleriYaz() {
+  $('vSariParlak').textContent = Math.round($('sariParlak').value / 2.55) + ' %';
+  $('vKirmiziParlak').textContent = Math.round($('kirmiziParlak').value / 2.55) + ' %';
+  $('vLed').textContent = $('led').value;
+  $('vOnay').textContent = ($('onay').value / 1000).toFixed(1) + ' sn';
+  const g = +$('gec').value; $('vGec').textContent = g < 60 ? g + ' sn' : (g / 60).toFixed(g % 60 ? 1 : 0) + ' dk';
+  // önizleme: lambanın göstereceği rengi telefonda yaklaşık göster
+  const c = $('sariRenk').value, k = 0.35 + 0.65 * $('sariParlak').value / 255;  // LED gözde ekrandan parlak görünür
+  const r = parseInt(c.slice(1, 3), 16), gr = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+  $('sariOrnek').style.background = `rgb(${r * k | 0},${gr * k | 0},${b * k | 0})`;
+}
+
+// Ayar değişince kısa bir beklemeyle gönder (kaydırırken lambaya canlı yansır)
+const zamanlayici = {};
+function gonderGecikmeli(anahtar, metinFn) {
+  clearTimeout(zamanlayici[anahtar]);
+  zamanlayici[anahtar] = setTimeout(async () => {
+    try { await yaz(ch.ayar, metinFn()); } catch (e) { log('Gönderilemedi: ' + e.message); }
+  }, 250);
+}
+const renkMetni = () => { const c = $('sariRenk').value; return `sr=${parseInt(c.slice(1, 3), 16)};sg=${parseInt(c.slice(3, 5), 16)};sb=${parseInt(c.slice(5, 7), 16)}`; };
+$('sariRenk').oninput = () => { degerleriYaz(); gonderGecikmeli('renk', renkMetni); };
+$('sariParlak').oninput = () => { degerleriYaz(); gonderGecikmeli('sp', () => 'sp=' + $('sariParlak').value); };
+$('kirmiziParlak').oninput = () => { degerleriYaz(); gonderGecikmeli('kp', () => 'kp=' + $('kirmiziParlak').value); };
+$('led').oninput = () => { degerleriYaz(); gonderGecikmeli('led', () => 'led=' + $('led').value); };
+$('onay').oninput = () => { degerleriYaz(); gonderGecikmeli('onay', () => 'onay=' + $('onay').value); };
+$('gec').oninput = () => { degerleriYaz(); gonderGecikmeli('gec', () => 'gec=' + $('gec').value); };
+$('ses').onchange = () => gonderGecikmeli('ses', () => 'ses=' + ($('ses').checked ? 1 : 0));
+$('ad').onchange = () => {
+  let s = $('ad').value.replace(/[;=]/g, '').trim();
+  while (enc.encode(s).length > 20) s = s.slice(0, -1);
+  $('ad').value = s;
+  if (s) gonderGecikmeli('ad', () => 'ad=' + s);
+};
+$('btnPinDegis').onclick = async () => {
+  const p = $('yeniPin').value.trim();
+  if (!/^\d{4,8}$/.test(p)) { log('PIN 4–8 rakam olmalı'); return; }
+  try { const c = bekle('OK:AYAR'); await yaz(ch.ayar, 'pin=' + p); await c; localStorage.setItem('pardonPin', p); $('yeniPin').value = ''; log('PIN değişti'); }
+  catch (e) { log(e.message); }
+};
+
+$('btnBul').onclick = () => komut('BUL');
+$('btnYeniden').onclick = () => komut('YENIDEN');
+$('btnVarsayilan').onclick = async () => {
+  if (!confirm('Renk, ses ve süreler ilk ayarlara dönsün mü? (Masa adı ve PIN değişmez)')) return;
+  const c = bekle('OK:AYAR'); await komut('VARSAYILAN'); await c; await ayarlariOku();
+};
+$('btnKapat').onclick = () => {
+  if (confirm('Lamba kapansın mı? Açmak için ters çevir, 3 sn bekle, düzelt (ya da istasyona koy).')) komut('KAPAT');
+};
+
+// ---------- Bluetooth ile güncelleme ----------
+$('dosya').onchange = () => { $('btnOta').disabled = !$('dosya').files.length; };
+$('btnOta').onclick = async () => {
+  const f = $('dosya').files[0];
+  if (!f || otaSuruyor) return;
+  const veri = new Uint8Array(await f.arrayBuffer());
+  if (veri[0] !== 0xE9) { log('Bu dosya ESP32 uygulama dosyası değil (.bin). "ilk_yukleme" dosyasını değil, "bluetooth_guncelleme" dosyasını seç.'); return; }
+  otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
+  let parca = 512; const bas = Date.now();
+  try {
+    const hazir = bekle('OTA_HAZIR', 20000);
+    await komut('OTA:' + veri.length); await hazir;
+    for (let i = 0; i < veri.length;) {
+      const dilim = veri.subarray(i, Math.min(i + parca, veri.length));
+      try { await yaz(ch.ota, dilim); }
+      catch (e) {
+        if (parca > 180 && i === 0) { parca = 180; log('Küçük parçalarla devam ediliyor'); continue; }
+        throw e;
+      }
+      i += dilim.length;
+      $('otaBar').value = i / veri.length;
+      const sn = (Date.now() - bas) / 1000;
+      $('otaYazi').textContent = `%${(100 * i / veri.length).toFixed(0)} – ${(i / 1024 / sn).toFixed(1)} KB/sn`;
+    }
+    const tamam = bekle('OTA_TAMAM', 30000);
+    await komut('OTA_BITIR'); await tamam;
+    $('otaYazi').textContent = 'Tamamlandı. Lamba yeniden başlıyor; 10 sn sonra tekrar bağlanabilirsin.';
+  } catch (e) {
+    log('Güncelleme başarısız: ' + e.message);
+    try { await komut('OTA_IPTAL'); } catch (_) {}
+    $('otaYazi').textContent = 'Başarısız. Lamba eski yazılımla çalışmaya devam eder.';
+  }
+  otaSuruyor = false; $('btnOta').disabled = false;
+};
+</script>
+</body>
+</html>
