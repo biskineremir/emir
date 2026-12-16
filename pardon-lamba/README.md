@@ -1,63 +1,76 @@
-# Pardon Lambası – v3 (Bluetooth ayar + Bluetooth güncelleme)
+# Pardon Lambası – v4 (ESP-IDF) · Bluetooth ayar · uyku · Bluetooth/Wi-Fi güncelleme
 
-> Durum: kod **derleniyor** (PlatformIO, arduino-esp32 3.3.13, NimBLE-Arduino 2.6.0) ama
-> **gerçek lambada henüz denenmedi**. İlk denemede aşağıdaki "Test listesi"ni sırayla uygula.
+> Durum: v4 **derleniyor** (PlatformIO + ESP-IDF 5.5, Arduino yok) ama **gerçek lambada henüz
+> denenmedi**. İlk denemeyi tek lambada, aşağıdaki "Test listesi"yle yap.
 
 ## Klasörler
 
 | Yol | Ne |
 |---|---|
-| `firmware/pardon_lamba_v2/` | Çalışan v2 (dokunulmadı, yedek) |
-| `firmware/pardon_lamba_v3/` | Yeni sürüm. PlatformIO projesi: `platformio.ini` + `src/main.cpp` |
-| `firmware/bin/pardon_v3_ilk_yukleme_0x0.bin` | **İlk yükleme** (FT232 ile, adres 0x0). Ayarları sıfırlar. |
-| `firmware/bin/pardon_v3_bluetooth_guncelleme.bin` | Sonraki güncellemeler (telefondan, Bluetooth ile) |
-| `telefon/pardon_ayar.html` | Telefon ayar sayfası (tek dosya) |
+| `firmware/pardon_lamba_v2/` | Çalışan v2 (Arduino, dokunulmadı, yedek) |
+| `firmware/pardon_lamba_v3/` | v3: aynı özellikler, Arduino çekirdeğiyle. Yedek olarak duruyor |
+| `firmware/pardon_lamba_v4_idf/` | **v4 – önerilen.** Saf ESP-IDF, PlatformIO projesi |
+| `firmware/bin/pardon_v4_ilk_yukleme_0x0.bin` | v4 **ilk yükleme** (FT232 ile, adres 0x0). Ayarları sıfırlar |
+| `firmware/bin/pardon_v4_guncelleme.bin` | v4 güncelleme dosyası (Bluetooth veya Wi-Fi ile) |
+| `telefon/pardon_ayar.html` | Telefon ayar sayfası (v3 ve v4 ile çalışır) |
 
 Donanımda **değişiklik yok**. Kablolama v2 ile aynı.
 
+## v4'te ESP-IDF ne kazandırdı
+
+| Konu | Nasıl yapıldı |
+|---|---|
+| Bluetooth | ESP-IDF içindeki **NimBLE** (sadece çevre birimi rolü, tek bağlantı) |
+| Wi-Fi | Sadece **istenince** açılan erişim noktası + küçük web sunucusu (`esp_http_server`). Güncelleme ~20 sn sürer, Bluetooth'ta 2–4 dk. 5 dk kullanılmazsa kendiliğinden kapanır |
+| Güncelleme güvenliği | Bootloader **rollback**: yeni yazılım açılıp 5 sn içinde Bluetooth'u başlatamazsa lamba eski yazılıma geri döner. Kötü bir güncelleme lambayı kilitlemez; kablo gerekmez |
+| Derin uyku | `esp_sleep` + RTC bellek. Bootloader uykudan uyanırken yazılım kontrolünü atlar, kapalı moddaki her uyanış kısalır ve pil daha az harcanır |
+| LED | RMT sürücüsü (2 bellek bloğu: Bluetooth/Wi-Fi sırasında titremeye karşı) |
+| Buzzer | LEDC (PWM) |
+| Sensör | Yeni I2C master sürücüsü |
+| Pil/istasyon | ADC oneshot + fabrika kalibrasyonu (eğri uydurma) |
+| Ayarlar | NVS |
+| Bölümler | `partitions.csv`: 2 × 1,875 MB uygulama alanı (OTA için) |
+| Seri ekran | UART0 = GPIO20/21 → FT232 |
+
+Kaynak dosyalar (`src/`):
+- `main.c`: lamba davranışı, uyku, komutlar
+- `donanim.c`: LED, buzzer, ADC, MPU6050
+- `ble.c`: Bluetooth
+- `ota_wifi.c`: güncelleme ve Wi-Fi
+- `ayarlar.c`: NVS
+
+ESP-IDF ayarları `sdkconfig.defaults` içinde; menuconfig gerekmez.
+
 ---
 
-## 1. Derleme: `.ino` yerine PlatformIO
-
-Arkadaşının kastettiği büyük ihtimalle **PlatformIO**: VS Code içine kurulan bir eklenti.
-`.ino` yerine `platformio.ini` (ayarlar) + `src/main.cpp` (kod) kullanır. Kütüphaneleri ve kart
-ayarlarını kendisi indirir; Arduino IDE'deki "Tools" menüsü ayarlarının hepsi `platformio.ini` içinde.
+## 1. Derleme (PlatformIO + ESP-IDF)
 
 1. VS Code kur → Eklentiler → **PlatformIO IDE** kur.
-2. *File → Open Folder* → `firmware/pardon_lamba_v3` klasörünü aç (ilk açılışta 5–10 dk indirme yapar).
-3. `platformio.ini` içindeki `; upload_port = COM5` satırının başındaki `;` işaretini sil ve
-   FT232'nin port adını yaz.
+2. *File → Open Folder* → `firmware/pardon_lamba_v4_idf`. İlk açılışta ESP-IDF iner; 10–20 dk sürebilir.
+3. `platformio.ini` içindeki `; upload_port = COM5` satırının başındaki `;` işaretini sil ve FT232'nin port adını yaz.
 4. Alttaki mavi çubukta ✓ (**Build**) = derle, → (**Upload**) = yükle, 🔌 (**Monitor**) = seri ekran.
+   - Menuconfig istersen: PlatformIO sekmesi → *Platform → Run Menuconfig*.
+   - Kalıcı ayarlar için `sdkconfig.defaults` dosyasını düzenle, `sdkconfig.pardon` dosyasını sil ve yeniden derle.
 
-`platformio.ini` içindekiler (Arduino IDE karşılıkları):
-
-| Ayar | Değer | Arduino IDE'de |
-|---|---|---|
-| Platform | pioarduino 55.03.313 → arduino-esp32 **3.3.x** | Boards Manager: esp32 3.x |
-| Kart | `esp32-c3-devkitm-1` | ESP32C3 Dev Module |
-| Bölüm tablosu | `default.csv` (2 × 1,25 MB uygulama) | Partition Scheme: **Default 4MB with spiffs** – OTA için şart |
-| USB CDC On Boot | 0 | **Disabled** → seri ekran FT232'den görünür |
-| Kütüphaneler | Adafruit NeoPixel ^1.15.2, NimBLE-Arduino **^2.6.0** | Library Manager. NimBLE 3.x'in yazımı farklı; 2.x kullan |
-
-Arduino IDE ile derlemek istersen: `pardon_lamba_v3` adlı bir klasör aç, `src/main.cpp`
-dosyasını içine `pardon_lamba_v3.ino` adıyla kopyala. Tabloda gösterilen ayarları seç.
+Kullanılan sürümler: pioarduino platform **55.03.313** (ESP-IDF 5.5). Ek kütüphane yok; her şey ESP-IDF'in içinden.
 
 ## 2. İlk yükleme (bir kez, FT232 ile)
 
-v2'de Bluetooth olmadığı için v3'ü **bir kez** FT232 ile yüklemen gerekiyor. Sonraki güncellemeler telefondan yapılır.
+v4'ün bölüm tablosu v2/v3'ten farklı olduğu için ilk yükleme **mutlaka kabloyla** ve **0x0 adresine** yapılmalı.
+Bu yükleme kayıtlı ayarları sıfırlar.
 
 **Yol A – Hiçbir şey kurmadan (önerilen):** bilgisayarda Chrome veya Edge ile
 `https://espressif.github.io/esptool-js/` sayfasını aç.
 1. FT232'yi `PROJE_BAGLAMI.md` §5'teki gibi bağla. Kartı yükleme moduna al: BOOT basılıyken RST'ye bas-bırak, sonra BOOT'u bırak.
-2. Baudrate **115200** seç → **Connect** → listeden FT232'nin portunu seç.
-3. Flash Address **0x0**, dosya: `pardon_v3_ilk_yukleme_0x0.bin` → **Program**.
-4. Bitince RST'ye bas. Bu dosya ayarları sıfırlar; ilk yüklemede zaten istediğimiz bu.
+2. Baudrate **115200** → **Connect** → FT232 portunu seç.
+3. Flash Address **0x0**, dosya: `pardon_v4_ilk_yukleme_0x0.bin` → **Program**.
+4. Bitince RST'ye bas.
 
-**Yol B – PlatformIO:** projeyi aç, kartı yükleme moduna al, → (Upload).
+**Yol B – PlatformIO:** kartı yükleme moduna al, → (Upload).
 
 > USB-C'den "failed to connect" hatası alıyordun. Bu kartta sık görülen sebepler: kablonun sadece
-> şarj etmesi; kartın yükleme moduna alınmaması (USB'yi takarken BOOT'u basılı tut); Arduino IDE'de
-> **USB CDC On Boot** ayarının yanlış olması. Artık buna gerek yok: v3'ten sonra kod Bluetooth'tan gider.
+> şarj etmesi; kartın yükleme moduna alınmaması (USB'yi takarken BOOT'u basılı tut).
+> Artık buna gerek yok: v4'ten sonra güncellemeler kablosuz yapılıyor.
 
 ## 3. Telefon (iPhone 14 Pro Max)
 
@@ -107,19 +120,25 @@ Lamba Bluetooth'ta sürekli **görünmez**. Sadece şu üç durumda görünür:
 - İstasyondayken kapatırsan lamba şarj moduna geri döner. İstasyondan alınca yanar.
 - Tam kapanmıyor: LED'ler sönükken de az akım çeker. Hesap aşağıda.
 
-## 6. Bluetooth ile güncelleme (OTA)
+## 6. Güncelleme (kablosuz)
 
-1. Yeni `.bin` dosyasını (`pardon_v3_bluetooth_guncelleme.bin` veya PlatformIO'nun ürettiği
-   `.pio/build/pardon/firmware.bin`) iPhone'a al: AirDrop, iCloud Drive veya GitHub'dan indirerek.
-2. Bluefy'da bağlan, PIN'i gir → **Yazılım güncelleme** → dosyayı seç → **Güncellemeyi yükle**.
-3. Lamba mavi bir çubukla ilerlemeyi gösterir. 700 KB'lık dosya **2–4 dakika** sürer.
-   Telefonu lambanın yanında tut, ekranı kilitleme.
-4. Bitince lamba kendini yeniden başlatır.
+**Wi-Fi ile (hızlı, ~20 sn, sadece v4) – önerilen:**
+1. Bluefy'da lambaya bağlan, PIN'i gir → **Wi-Fi ile hızlı güncelle**.
+2. Sayfada ağ adı ve şifre görünür (`Pardon-Masa 1` / `pardon` + PIN).
+3. iPhone *Ayarlar → Wi-Fi* bölümünden bu ağa bağlan. "İnternet bağlantısı yok" uyarısı normaldir.
+4. **Safari**'de `http://192.168.4.1` adresini aç → `pardon_v4_guncelleme.bin` dosyasını seç → **Yükle**.
+5. Lamba yeniden başlar ve Wi-Fi kapanır. Wi-Fi açıkken ~80–100 mA çeker; 5 dk işlem olmazsa kendiliğinden kapanır.
+
+**Bluetooth ile (yavaş, 2–4 dk):** Bluefy'da "Yazılım güncelleme" bölümünden dosyayı seç → **Güncellemeyi yükle**.
+Lamba mavi bir çubukla ilerlemeyi gösterir.
+
+Dosyayı iPhone'a almak için AirDrop, iCloud Drive ya da GitHub'dan indirme kullanabilirsin.
 
 Güvenlik:
-- Yükleme yarıda kalırsa ya da dosya bozuksa lamba **eski yazılımla** açılmaya devam eder (ESP32 iki uygulama alanı kullanır).
-- Yeni yazılımda Bluetooth hiç çalışmazsa bir sonraki güncelleme yine FT232 ile yapılmalı. Bu yüzden önce masadaki tek bir lambada dene.
-- **İlk yükleme** dosyasını (`_0x0`) telefondan yükleme. Sayfa bu dosyayı reddeder.
+- Yükleme yarıda kalırsa ya da dosya bozuksa lamba eski yazılımla açılır.
+- v4'te ek olarak rollback var: yeni yazılım açılıp Bluetooth'u başlatamazsa bir sonraki
+  açılışta eski yazılım geri gelir. Bunu tetiklemek için pili çıkarıp takman yeterli.
+- **İlk yükleme** dosyasını (`_0x0`) kablosuz yükleme. Sayfa bu dosyayı reddeder.
 
 ## 7. Pil hesabı
 
@@ -135,6 +154,7 @@ Kabuller:
 | Normal sarı ışık (60/23/4) | ~105–120 mA | ~185–205 mA | ~24–28 sa / ~14–16 sa |
 | + Bluetooth görünür (500 ms aralık) | +0,3–3 mA | aynı | %1–3 kısalma (sürekli açık olsa bile) |
 | + Bluetooth bağlı | +2–5 mA | aynı | bağlıyken |
+| Wi-Fi açık (sadece güncelleme sırasında, v4) | +80–100 mA | aynı | 5 dk açık kalsa ≈ 8 mAh (pilin %0,3'ü) |
 | Uygulamadan **kapatıldı** (uyku) | ~11–20 mA | ~19–36 mA | ~6–11 gün / ~3,5–6 gün |
 | Pil kritik uykusu (v2 ile aynı, MPU artık uyutuluyor) | yukarıdakine yakın | | |
 
@@ -151,7 +171,7 @@ fikrin (Wi-Fi değil BLE, reklam sadece pencerelerde) doğru. Wi-Fi bağlıyken 
 
 Daha iyi pil için, kolaydan zora:
 1. **GY-521'in güç LED'ini sök** (veya yanındaki direnci kes): her modda 1–2 mA kazanç.
-2. **İşlemciyi 80 MHz'e düşür:** `setup()` içine `setCpuFrequencyMhz(80);` ekle. ~5 mA kazanç, yani %4–5 daha uzun ışık. Varsayılan olarak açmadım, çünkü önce denemek gerekiyor.
+2. **İşlemciyi 80 MHz'e düşür:** v4'te `sdkconfig.defaults` içindeki `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y` satırının başındaki `#` işaretini kaldır (v3'te `setup()` içine `setCpuFrequencyMhz(80);`). ~5 mA kazanç, yani %4–5 daha uzun ışık. Varsayılan olarak açmadım, çünkü önce denemek gerekiyor.
 3. **Uykuda haftalar–aylar için:** LED beslemesini kesen P-MOSFET (AO3401). Uyku akımı ~11–36 mA'dan ~0,5–2 mA'ya iner. İstersen sonra adım adım kablo tablosuyla eklerim.
 
 ## 8. LED kolonundaki gölge sorunu
@@ -179,7 +199,7 @@ LED çubuğunun en × boy × kalınlığı ve pil yuvasının ölçüleri.
 ## 9. Test listesi (ilk yüklemeden sonra)
 
 FT232 seri ekranı (115200) açıkken:
-- [ ] `Pardon Lambasi v3.0.0 - Masa 1`, `BLE reklam acik`, `Lamba hazir.` yazıyor.
+- [ ] `Pardon Lambasi v4.0.0-idf - Masa 1`, `Bluetooth hazir`, `BLE reklam acik`, `Lamba hazir.` yazıyor.
 - [ ] v2 davranışları aynı: dik sarı, ters 1,5 sn → kırmızı nefes + ding-dong, düzelt → sarı + iki nota, istasyon → 2 yeşil + ışık kapalı, pil uyarısı.
 - [ ] Bluefy'da "Pardon Masa 1" görünüyor, PIN 1234 kabul ediliyor, pil değeri geliyor.
 - [ ] Sarı parlaklık kaydırıcısı lambayı anında değiştiriyor, animasyon takılmıyor.
@@ -189,14 +209,15 @@ FT232 seri ekranı (115200) açıkken:
 - [ ] Lambayı kapatıp açınca (pili çıkar-tak) ayarlar duruyor.
 - [ ] 3 dk sonra `BLE reklam kapali`; 3 hızlı çevirme → mavi yanıp sönme + `gorunur`.
 - [ ] Kapat → lamba söner; ters çevir, 3 sn bekle, düzelt → yanıyor.
-- [ ] Güncelleme: aynı `bluetooth_guncelleme.bin` dosyasını telefondan yükle → lamba yeniden başlıyor ve ayarlar duruyor.
+- [ ] Wi-Fi güncellemesi: aynı `pardon_v4_guncelleme.bin` dosyasını Safari'den yükle → lamba yeniden başlıyor, ayarlar duruyor.
+- [ ] Bluetooth güncellemesi: aynı dosyayla tekrarla.
 
 ## Teknik notlar (geliştirici için)
 
 - Bluetooth servisi `7a6b0001-5c1e-4b8e-9f3a-2d1c0e7f9a10`. Karakteristikler:
   - `…0002` ayar: oku/yaz, `sr=;sg=;sb=;sp=;kp=;ses=;onay=;gec=(sn);led=;ad=;pin=`
   - `…0003` durum: bildirim
-  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`
+  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4)
   - `…0005` OTA verisi
 - Bluetooth'tan gelen yazmalar kuyruğa alınır ve `loop()` içinde uygulanır. Böylece animasyonla çakışmaz.
   NVS kaydı 1,5 sn ertelenir.

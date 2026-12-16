@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+sdkconfig.pardon
+sdkconfig.old

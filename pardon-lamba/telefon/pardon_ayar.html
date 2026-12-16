@@ -111,9 +111,11 @@
 
 <section id="bolumOta" class="gizli">
   <h2>Yazılım güncelleme</h2>
+  <button id="btnWifi">Wi-Fi ile hızlı güncelle (v4, ~20 sn)</button>
+  <div id="wifiBilgi" class="not gizli"></div>
+  <p class="not" style="margin-top:14px">Ya da Bluetooth ile (yavaş, 2–4 dk): <b>pardon_v4_guncelleme.bin</b> dosyasını seç.
+     Bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
   <input id="dosya" type="file" accept=".bin">
-  <p class="not"><b>pardon_v3_bluetooth_guncelleme.bin</b> gibi bir dosya seç. Güncelleme 2–4 dakika sürer;
-     bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
   <button id="btnOta" disabled>Güncellemeyi yükle</button>
   <progress id="otaBar" class="gizli" value="0" max="1"></progress>
   <p class="not" id="otaYazi"></p>
@@ -194,6 +196,7 @@ function cevapGeldi(s) {
 
 function durumGeldi(s) {
   const d = ayristir(s);
+  if (d.wifi === '0') goster('wifiBilgi', false);
   if (d.pil) $('dPil').textContent = d.pil + ' V';
   if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj' }[d.mod] || d.mod;
 }
@@ -265,6 +268,16 @@ $('btnPinDegis').onclick = async () => {
 };
 
 $('btnBul').onclick = () => komut('BUL');
+$('btnWifi').onclick = async () => {
+  try {
+    const c = bekle('WIFI:', 15000); await komut('WIFI');
+    const [ssid, sifre, adres] = (await c).slice(5).split('|');
+    $('wifiBilgi').innerHTML = `1) iPhone <b>Ayarlar → Wi-Fi</b>: <b>${ssid}</b> ağına bağlan, şifre <b>${sifre}</b><br>
+      2) Safari'de <b>${adres}</b> adresini aç<br>3) <b>pardon_v4_guncelleme.bin</b> dosyasını seç → Yükle<br>
+      Wi-Fi 5 dk kullanılmazsa kendiliğinden kapanır.`;
+    goster('wifiBilgi', true);
+  } catch (e) { log('Wi-Fi açılamadı: ' + e.message + ' (Bu özellik v4 yazılımında var)'); }
+};
 $('btnYeniden').onclick = () => komut('YENIDEN');
 $('btnVarsayilan').onclick = async () => {
   if (!confirm('Renk, ses ve süreler ilk ayarlara dönsün mü? (Masa adı ve PIN değişmez)')) return;
@@ -280,7 +293,7 @@ $('btnOta').onclick = async () => {
   const f = $('dosya').files[0];
   if (!f || otaSuruyor) return;
   const veri = new Uint8Array(await f.arrayBuffer());
-  if (veri[0] !== 0xE9) { log('Bu dosya ESP32 uygulama dosyası değil (.bin). "ilk_yukleme" dosyasını değil, "bluetooth_guncelleme" dosyasını seç.'); return; }
+  if (veri[0] !== 0xE9) { log('Bu dosya uygulama dosyası değil. "ilk_yukleme" dosyasını değil, "guncelleme" dosyasını seç.'); return; }
   otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
   let parca = 512; const bas = Date.now();
   try {
