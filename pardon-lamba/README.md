@@ -228,7 +228,7 @@ FT232 seri ekranı (115200) açıkken:
 - Bluetooth servisi `7a6b0001-5c1e-4b8e-9f3a-2d1c0e7f9a10`. Karakteristikler:
   - `…0002` ayar: oku/yaz, `sr=;sg=;sb=;sp=;kp=;ses=;onay=;gec=(sn);led=;ad=;pin=`
   - `…0003` durum: bildirim
-  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4), `AC`, `PILKAL:<volt>` (v4.1), `KALIBRE` (v4.2)
+  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4), `AC`, `PILKAL:<volt>` (v4.1), `KALIBRE` (v4.2), `DIZILIM_TEST` (v4.3)
   - `…0005` OTA verisi
 - Bluetooth'tan gelen yazmalar kuyruğa alınır ve `loop()` içinde uygulanır. Böylece animasyonla çakışmaz.
   NVS kaydı 1,5 sn ertelenir.
@@ -243,6 +243,7 @@ FT232 seri ekranı (115200) açıkken:
   proje adı (`pardon_lamba`). Yanlış dosya ("ilk_yukleme" ya da başka ürünün yazılımı) hemen reddedilir; telefon sayfası da göndermeden önce bakar.
 - **Pil < 3,50 V iken** (istasyonda değilse) güncelleme başlamaz ("PIL DUSUK"). Pil ölçülemiyorsa (bölücü yok) engel yok.
 - **Sağlık kontrolü:** güncellemeden sonra 30 sn içinde Bluetooth hazır olmazsa eski yazılıma dönülür.
+- **Işık efektleri (v4.3):** `ef` 0 düz, 1 mum, 2 degrade, 3 nefes, 4 dönen dalga, 5 yukarı akış, 6 pırıltı; `eh` hız 1–10; `dz` LED dizilimi (0 alttan üste, 1 zikzak, 2 üstten alta, çubuk başına 8 LED). Efekt yalnız NORMAL modda, çağrı/şarja geçerken yumuşakça söner. `DIZILIM_TEST` komutu 4 sn her çubuğun altını yeşil, üstünü kırmızı yakar.
 - **Sensör kalibrasyonu (v4.2):** `KALIBRE` komutu. Lamba dik ve hareketsizken 25 örneğin ortalaması alınır, yerçekimi yönü birim vektör olarak NVS'e (`kx`,`ky`,`kz`) yazılır. Yön bu vektörle iç çarpımdan hesaplanır (+0,6 üstü dik, -0,6 altı ters); sensör hangi eksende takılı olursa olsun çalışır. Varsayılan (0,0,1) = eski Z-yukarı davranışı.
 - **Pil ölçümü aç/kapat (v4.1.1):** Davranış bölümündeki "Pil voltajını ölç" anahtarı (`po=0/1`, NVS `po`). Kapalıyken uyarı, kritik uyku ve OTA pil kontrolü yok.
 - **Pil kalibrasyonu:** `PILKAL:<volt>` ile multimetre değerine göre çarpan (0,85–1,15) NVS'e (`pk`) yazılır.

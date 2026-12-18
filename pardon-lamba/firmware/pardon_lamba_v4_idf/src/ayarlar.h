@@ -16,7 +16,10 @@ typedef struct {
     char     pin[9];
     bool     pilOlcum;              // false: pil hiç ölçülmez (uyarı, kritik uyku, OTA pil kontrolü yok)
     uint16_t pilKal;                // pil ölçüm çarpanı x10000 (10000 = 1,0); multimetreye göre düzeltme
-    int16_t  kalX, kalY, kalZ;      // sensör kalibrasyonu: lamba dikken yerçekimi yönü (birim vektör x10000)
+    int16_t  kalX, kalY, kalZ;
+    uint8_t  efekt;                 // sarı ışık efekti: 0 düz, 1 mum, 2 degrade, 3 nefes, 4 dönen dalga, 5 yukarı akış, 6 pırıltı
+    uint8_t  efektHiz;              // 1 (yavaş) - 10 (hızlı)
+    uint8_t  dizilim;               // LED zinciri: 0 her çubuk alttan üste, 1 zikzak, 2 her çubuk üstten alta      // sensör kalibrasyonu: lamba dikken yerçekimi yönü (birim vektör x10000)
 } ayarlar_t;
 
 extern ayarlar_t ayar;

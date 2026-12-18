@@ -25,6 +25,7 @@
 #include "esp_log.h"
 #include "esp_attr.h"
 #include "esp_task_wdt.h"
+#include "esp_random.h"
 #include "donanim.h"
 #include "ayarlar.h"
 #include "ble.h"
@@ -318,6 +319,96 @@ static renk_t hedef_renk(void) {
     return s;
 }
 
+// ---------------- IŞIK EFEKTLERİ (sadece normal sarı ışıkta) ----------------
+#define CUBUK_LED 8                                  // her çubukta 8 LED
+static float efekt_agirlik = 0;                      // 0 = düz, 1 = efekt tam; geçişler yumuşak olsun
+static float mum_seviye[MAX_LED], mum_hedef[MAX_LED], parilti[MAX_LED];
+static float mum_genel = 1, mum_genel_hedef = 1;
+static uint32_t dizilim_test_bitis = 0;
+
+static float rastgele(void) { return (esp_random() & 0xFFFF) / 65535.0f; }
+
+// i. LED'in hangi çubukta (0..) ve hangi yükseklikte (0 = alt, 1 = üst) olduğu
+static void led_konum(int i, int *cubuk, float *h) {
+    int c = i / CUBUK_LED, k = i % CUBUK_LED;
+    bool ters = (ayar.dizilim == 2) || (ayar.dizilim == 1 && (c % 2 == 1));
+    if (ters) k = CUBUK_LED - 1 - k;
+    *cubuk = c;
+    *h = k / (float)(CUBUK_LED - 1);
+}
+
+static uint8_t sinirla255(float v) { return v <= 0 ? 0 : (v >= 255 ? 255 : (uint8_t)(v + 0.5f)); }
+
+// Efekt: temel rengi (r,g,b) her LED için çarpan ve küçük renk kaymasıyla değiştirir
+static void efekt_ciz(float r, float g, float b, float w) {
+    int n = ayar.ledSayisi;
+    int cubuk_sayisi = (n + CUBUK_LED - 1) / CUBUK_LED;
+    uint32_t t = millis();
+    float hiz = ayar.efektHiz / 5.0f;                // 1 = normal (5)
+    float faz = t / 1000.0f * hiz;                    // saniye x hız
+
+    if (ayar.efekt == 1) {                            // MUM: ortak alev titremesi + her LED'e küçük oynama
+        if (rastgele() < 0.08f * hiz) mum_genel_hedef = 0.80f + 0.20f * rastgele();
+        if (rastgele() < 0.004f * hiz) mum_genel_hedef = 0.60f;          // arada bir "nefes alan" alev
+        mum_genel += (mum_genel_hedef - mum_genel) * 0.25f;
+    }
+    for (int i = 0; i < n; i++) {
+        int c; float h; led_konum(i, &c, &h);
+        float f = 1, rk = 1, gk = 1, bk = 1, beyaz = 0;
+        switch (ayar.efekt) {
+        case 1:   // mum
+            if (mum_hedef[i] == 0) mum_hedef[i] = mum_seviye[i] = 1;
+            if (rastgele() < 0.10f * hiz) mum_hedef[i] = 0.85f + 0.15f * rastgele();
+            mum_seviye[i] += (mum_hedef[i] - mum_seviye[i]) * 0.3f;
+            f = mum_genel * mum_seviye[i];
+            gk = 0.85f + 0.15f * f;                   // sönükken daha kırmızımsı (gerçek alev gibi)
+            bk = 0.6f + 0.4f * f;
+            break;
+        case 2:   // degrade: altta koyu turuncu, üstte açık sarı
+            f  = 0.65f + 0.35f * h;
+            gk = 0.55f + 0.55f * h;
+            bk = 0.30f + 0.90f * h;
+            break;
+        case 3:   // nefes: 8 sn'de bir (hız 5) hafif parlayıp söner
+            f = 0.65f + 0.35f * (0.5f - 0.5f * cosf(2 * M_PI * faz / 8.0f));
+            break;
+        case 4: { // dönen dalga: parlak bölge çubuklar arasında döner
+            float a = cosf(2 * M_PI * ((float)c / cubuk_sayisi - faz / 6.0f));
+            a = a > 0 ? a * a : 0;
+            f = 0.35f + 0.65f * a;
+            break; }
+        case 5: { // yukarı akış: dalgalar alttan yukarı akar
+            float a = 0.5f + 0.5f * sinf(2 * M_PI * (h * 0.8f - faz / 3.0f));
+            f = 0.40f + 0.60f * a;
+            break; }
+        case 6:   // pırıltı: rastgele LED'ler kısa süre parlayıp beyazlaşır
+            if (rastgele() < 0.004f * hiz) parilti[i] = 1;
+            parilti[i] *= 0.90f;
+            f = 0.65f + 0.35f * parilti[i];
+            beyaz = parilti[i] * 0.5f;
+            break;
+        default: break;
+        }
+        // Ağırlıkla düz ışıkla karıştır (çağrıya geçişte efekt yumuşakça kaybolur)
+        f  = 1 + (f  - 1) * w;
+        rk = 1 + (rk - 1) * w; gk = 1 + (gk - 1) * w; bk = 1 + (bk - 1) * w;
+        float tepe = (r > g ? (r > b ? r : b) : (g > b ? g : b));
+        float bw = beyaz * w * tepe;
+        led_piksel(i, sinirla255(r * f * rk + bw), sinirla255(g * f * gk + bw * 0.8f), sinirla255(b * f * bk + bw * 0.5f));
+    }
+    led_goster(n);
+}
+
+static void dizilim_testi_ciz(void) {             // her çubukta: en alt yeşil, en üst kırmızı
+    for (int i = 0; i < ayar.ledSayisi; i++) {
+        int c; float h; led_konum(i, &c, &h);
+        if (h < 0.01f)      led_piksel(i, 0, 60, 0);
+        else if (h > 0.99f) led_piksel(i, 60, 0, 0);
+        else                led_piksel(i, 0, 0, 4);
+    }
+    led_goster(ayar.ledSayisi);
+}
+
 static void ciz(void) {
     if (ota_aktif && ota_toplam > 0) {                // güncelleme: mavi ilerleme çubuğu
         int dolu = (int)((uint64_t)ota_alinan * ayar.ledSayisi / ota_toplam);
@@ -325,11 +416,15 @@ static void ciz(void) {
         led_goster(ayar.ledSayisi);
         return;
     }
+    if ((int32_t)(dizilim_test_bitis - millis()) > 0) { dizilim_testi_ciz(); return; }
     renk_t h = hedef_renk();
     float hiz = (mod == ISTASYON || isaret_suruyor()) ? 0.6f : 0.15f;
     mevcut.r += (h.r - mevcut.r) * hiz;
     mevcut.g += (h.g - mevcut.g) * hiz;
     mevcut.b += (h.b - mevcut.b) * hiz;
+    float hedef_w = (ayar.efekt != 0 && mod == NORMAL && !isaret_suruyor()) ? 1.0f : 0.0f;
+    efekt_agirlik += (hedef_w - efekt_agirlik) * 0.05f;
+    if (efekt_agirlik > 0.005f) { efekt_ciz(mevcut.r, mevcut.g, mevcut.b, efekt_agirlik); return; }
     led_doldur(ayar.ledSayisi, (uint8_t)mevcut.r, (uint8_t)mevcut.g, (uint8_t)mevcut.b);
     led_goster(ayar.ledSayisi);
 }
@@ -405,6 +500,10 @@ static void komut_isle(const char *k) {
         kapali_moddan_cik();
         ble_cevap("OK:AC");
         durum_gonder(true);
+    } else if (!strcmp(k, "DIZILIM_TEST")) {           // 4 sn: her çubuğun altı yeşil, üstü kırmızı
+        if (kapali) { ble_cevap("HATA:LAMBA UYKUDA - once uyandir"); return; }
+        dizilim_test_bitis = millis() + 4000;
+        ble_cevap("OK:DIZILIM_TEST");
     } else if (!strcmp(k, "KALIBRE")) {                // lamba dik ve hareketsizken: bu yön "dik" olsun
         if (mpu_yok) { ble_cevap("HATA:SENSOR YOK"); return; }
         if (kapali)  { ble_cevap("HATA:LAMBA UYKUDA - once uyandir"); return; }
@@ -456,6 +555,7 @@ static void komut_isle(const char *k) {
                  VARSAYILAN.sariR, VARSAYILAN.sariG, VARSAYILAN.sariB, VARSAYILAN.sariParlak,
                  VARSAYILAN.kirmiziParlak, VARSAYILAN.ses, VARSAYILAN.onayMs,
                  (unsigned long)(VARSAYILAN.gecikmeMs / 1000), VARSAYILAN.ledSayisi);
+        snprintf(m + strlen(m), sizeof(m) - strlen(m), ";ef=%u;eh=%u", VARSAYILAN.efekt, VARSAYILAN.efektHiz);
         ayar_uygula(m);
     } else if (!strncmp(k, "OTA:", 4)) {
         ota_iptal();

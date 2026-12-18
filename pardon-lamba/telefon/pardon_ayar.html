@@ -20,6 +20,7 @@
   .satir > * { flex:1; }
   input[type=range] { width:100%; accent-color:var(--vurgu); }
   input[type=text], input[type=number], input[type=password] { width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--cizgi); background:transparent; color:inherit; }
+  select { width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--cizgi); background:transparent; color:inherit; }
   input[type=color] { width:56px; height:44px; flex:0 0 56px; border:none; background:none; padding:0; }
   .deger { flex:0 0 64px; text-align:right; font-variant-numeric:tabular-nums; color:var(--soluk); }
   button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:12px 14px; background:var(--vurgu); color:#fff; width:100%; }
@@ -82,6 +83,28 @@
   <div class="satir"><input id="kirmiziParlak" type="range" min="10" max="255"><span class="deger" id="vKirmiziParlak"></span></div>
   <label for="led">LED sayısı (çubuk × 8)</label>
   <div class="satir"><input id="led" type="range" min="8" max="64" step="8"><span class="deger" id="vLed"></span></div>
+  <label for="ef">Işık efekti (sarı ışıkta)</label>
+  <select id="ef">
+    <option value="0">Düz</option>
+    <option value="1">Mum (titreyen alev)</option>
+    <option value="2">Degrade (altta turuncu, üstte sarı)</option>
+    <option value="3">Nefes (yavaşça parlayıp söner)</option>
+    <option value="4">Dönen dalga</option>
+    <option value="5">Yukarı akış</option>
+    <option value="6">Pırıltı</option>
+  </select>
+  <label for="eh">Efekt hızı</label>
+  <div class="satir"><input id="eh" type="range" min="1" max="10"><span class="deger" id="vEh"></span></div>
+  <p class="not">Efekt sadece normal sarı ışıkta çalışır; çağrı (kırmızı) ve şarj (yeşil) değişmez. Seçtiğin anda lambada görünür.</p>
+  <label for="dz">LED çubuklarının bağlanışı</label>
+  <select id="dz">
+    <option value="0">Her çubuk alttan üste</option>
+    <option value="1">Zikzak (biri alttan üste, sonraki üstten alta)</option>
+    <option value="2">Her çubuk üstten alta</option>
+  </select>
+  <button id="btnDizilim" class="ikincil" style="margin-top:8px">Bağlanışı test et</button>
+  <p class="not">Teste basınca 4 sn boyunca her çubuğun <b>en altı yeşil, en üstü kırmızı</b> yanmalı. Ters görünen çubuk varsa
+     üstteki seçeneği değiştirip tekrar test et. (Degrade, akış ve dalga efektleri buna göre çizilir.)</p>
 </section>
 
 <section id="bolumDavranis" class="gizli">
@@ -233,6 +256,7 @@ async function ayarlariOku() {
   const hex = n => (+n).toString(16).padStart(2, '0');
   $('sariRenk').value = '#' + hex(a.sr) + hex(a.sg) + hex(a.sb);
   $('sariParlak').value = a.sp; $('kirmiziParlak').value = a.kp;
+  $('ef').value = a.ef || '0'; $('eh').value = a.eh || '5'; $('dz').value = a.dz || '0';
   $('led').value = a.led; $('ses').checked = a.ses === '1'; $('po').checked = a.po !== '0';
   $('onay').value = a.onay; $('gec').value = a.gec; $('ad').value = a.ad || '';
   $('dFw').textContent = a.fw || '–';
@@ -243,6 +267,7 @@ function degerleriYaz() {
   $('vSariParlak').textContent = Math.round($('sariParlak').value / 2.55) + ' %';
   $('vKirmiziParlak').textContent = Math.round($('kirmiziParlak').value / 2.55) + ' %';
   $('vLed').textContent = $('led').value;
+  $('vEh').textContent = $('eh').value;
   $('vOnay').textContent = ($('onay').value / 1000).toFixed(1) + ' sn';
   const g = +$('gec').value; $('vGec').textContent = g < 60 ? g + ' sn' : (g / 60).toFixed(g % 60 ? 1 : 0) + ' dk';
   // önizleme: lambanın göstereceği rengi telefonda yaklaşık göster
@@ -267,6 +292,13 @@ $('led').oninput = () => { degerleriYaz(); gonderGecikmeli('led', () => 'led=' +
 $('onay').oninput = () => { degerleriYaz(); gonderGecikmeli('onay', () => 'onay=' + $('onay').value); };
 $('gec').oninput = () => { degerleriYaz(); gonderGecikmeli('gec', () => 'gec=' + $('gec').value); };
 $('ses').onchange = () => gonderGecikmeli('ses', () => 'ses=' + ($('ses').checked ? 1 : 0));
+$('ef').onchange = () => gonderGecikmeli('ef', () => 'ef=' + $('ef').value);
+$('eh').oninput = () => { degerleriYaz(); gonderGecikmeli('eh', () => 'eh=' + $('eh').value); };
+$('dz').onchange = () => gonderGecikmeli('dz', () => 'dz=' + $('dz').value);
+$('btnDizilim').onclick = async () => {
+  try { const c = bekle('OK:DIZILIM_TEST'); await komut('DIZILIM_TEST'); await c; log('Test: her çubuğun altı yeşil, üstü kırmızı olmalı'); }
+  catch (e) { log('Test olmadı: ' + e.message + ' (Bu özellik v4.3 yazılımında var)'); }
+};
 $('po').onchange = () => gonderGecikmeli('po', () => 'po=' + ($('po').checked ? 1 : 0));
 $('ad').onchange = () => {
   let s = $('ad').value.replace(/[;=]/g, '').trim();

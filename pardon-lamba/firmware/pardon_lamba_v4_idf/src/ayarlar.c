@@ -11,7 +11,7 @@
 static const char *TAG = "ayar";
 
 // v2 ile aynı sonuç: (255,98,17) x 60/255 = (60, 23, 4)
-const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", true, 10000, 0, 0, 10000 };
+const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", true, 10000, 0, 0, 10000, 0, 5, 0 };
 ayarlar_t ayar;
 
 #define SINIRLA(x, a, b) ((x) < (a) ? (a) : ((x) > (b) ? (b) : (x)))
@@ -29,6 +29,9 @@ void ayar_dogrula(ayarlar_t *a) {
     a->onayMs    = SINIRLA(a->onayMs, 300, 10000);
     a->gecikmeMs = SINIRLA(a->gecikmeMs, 10000UL, 3600000UL);
     a->pilKal    = SINIRLA(a->pilKal, 8500, 11500);
+    a->efekt     = SINIRLA(a->efekt, 0, 6);
+    a->efektHiz  = SINIRLA(a->efektHiz, 1, 10);
+    a->dizilim   = SINIRLA(a->dizilim, 0, 2);
     {   // kalibrasyon vektörü birim uzunlukta olmalı; değilse varsayılana (Z yukarı) dön
         float u = sqrtf((float)a->kalX * a->kalX + (float)a->kalY * a->kalY + (float)a->kalZ * a->kalZ) / 10000.0f;
         if (u < 0.9f || u > 1.1f) { a->kalX = 0; a->kalY = 0; a->kalZ = 10000; }
@@ -60,6 +63,9 @@ void ayar_yukle(void) {
     nvs_get_i16(h, "kx", &ayar.kalX);
     nvs_get_i16(h, "ky", &ayar.kalY);
     nvs_get_i16(h, "kz", &ayar.kalZ);
+    nvs_get_u8(h, "ef", &ayar.efekt);
+    nvs_get_u8(h, "eh", &ayar.efektHiz);
+    nvs_get_u8(h, "dz", &ayar.dizilim);
     if (nvs_get_u8(h, "po", &b) == ESP_OK) ayar.pilOlcum = b;
     size_t n = sizeof(ayar.ad);
     if (nvs_get_str(h, "ad", ayar.ad, &n) != ESP_OK) strcpy(ayar.ad, VARSAYILAN.ad);
@@ -85,6 +91,9 @@ void ayar_kaydet(void) {
     nvs_set_i16(h, "kx", ayar.kalX);
     nvs_set_i16(h, "ky", ayar.kalY);
     nvs_set_i16(h, "kz", ayar.kalZ);
+    nvs_set_u8(h, "ef", ayar.efekt);
+    nvs_set_u8(h, "eh", ayar.efektHiz);
+    nvs_set_u8(h, "dz", ayar.dizilim);
     nvs_set_u8(h, "po", ayar.pilOlcum ? 1 : 0);
     nvs_set_str(h, "ad", ayar.ad);
     nvs_set_str(h, "pin", ayar.pin);
@@ -108,6 +117,9 @@ const char *ayar_ayristir(char *metin, ayarlar_t *y) {
         else if (!strcmp(k, "kp"))   y->kirmiziParlak = SINIRLA(n, 0, 255);
         else if (!strcmp(k, "ses"))  y->ses = (n != 0);
         else if (!strcmp(k, "po"))   y->pilOlcum = (n != 0);
+        else if (!strcmp(k, "ef"))   y->efekt = SINIRLA(n, 0, 6);
+        else if (!strcmp(k, "eh"))   y->efektHiz = SINIRLA(n, 1, 10);
+        else if (!strcmp(k, "dz"))   y->dizilim = SINIRLA(n, 0, 2);
         else if (!strcmp(k, "onay")) y->onayMs = SINIRLA(n, 300, 10000);
         else if (!strcmp(k, "gec"))  y->gecikmeMs = (uint32_t)SINIRLA(n, 10, 3600) * 1000UL;
         else if (!strcmp(k, "led"))  y->ledSayisi = SINIRLA(n, 1, 64);
@@ -125,8 +137,8 @@ const char *ayar_ayristir(char *metin, ayarlar_t *y) {
 }
 
 int ayar_metne(char *b, size_t n) {
-    return snprintf(b, n, "sr=%u;sg=%u;sb=%u;sp=%u;kp=%u;ses=%u;onay=%u;gec=%lu;led=%u;po=%u;ad=%s;fw=%s",
+    return snprintf(b, n, "sr=%u;sg=%u;sb=%u;sp=%u;kp=%u;ses=%u;onay=%u;gec=%lu;led=%u;po=%u;ef=%u;eh=%u;dz=%u;ad=%s;fw=%s",
                     ayar.sariR, ayar.sariG, ayar.sariB, ayar.sariParlak, ayar.kirmiziParlak,
                     ayar.ses ? 1 : 0, ayar.onayMs, (unsigned long)(ayar.gecikmeMs / 1000),
-                    ayar.ledSayisi, ayar.pilOlcum ? 1 : 0, ayar.ad, FW_SURUM);
+                    ayar.ledSayisi, ayar.pilOlcum ? 1 : 0, ayar.efekt, ayar.efektHiz, ayar.dizilim, ayar.ad, FW_SURUM);
 }
