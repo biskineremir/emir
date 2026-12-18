@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "esp_log.h"
@@ -10,7 +11,7 @@
 static const char *TAG = "ayar";
 
 // v2 ile aynı sonuç: (255,98,17) x 60/255 = (60, 23, 4)
-const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", true, 10000 };
+const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", true, 10000, 0, 0, 10000 };
 ayarlar_t ayar;
 
 #define SINIRLA(x, a, b) ((x) < (a) ? (a) : ((x) > (b) ? (b) : (x)))
@@ -28,6 +29,10 @@ void ayar_dogrula(ayarlar_t *a) {
     a->onayMs    = SINIRLA(a->onayMs, 300, 10000);
     a->gecikmeMs = SINIRLA(a->gecikmeMs, 10000UL, 3600000UL);
     a->pilKal    = SINIRLA(a->pilKal, 8500, 11500);
+    {   // kalibrasyon vektörü birim uzunlukta olmalı; değilse varsayılana (Z yukarı) dön
+        float u = sqrtf((float)a->kalX * a->kalX + (float)a->kalY * a->kalY + (float)a->kalZ * a->kalZ) / 10000.0f;
+        if (u < 0.9f || u > 1.1f) { a->kalX = 0; a->kalY = 0; a->kalZ = 10000; }
+    }
     a->ad[sizeof(a->ad) - 1] = 0;
     a->pin[sizeof(a->pin) - 1] = 0;
     if (strlen(a->pin) < 4) strcpy(a->pin, VARSAYILAN.pin);
@@ -52,6 +57,9 @@ void ayar_yukle(void) {
     nvs_get_u32(h, "gec", &ayar.gecikmeMs);
     nvs_get_u8(h, "led", &ayar.ledSayisi);
     nvs_get_u16(h, "pk", &ayar.pilKal);
+    nvs_get_i16(h, "kx", &ayar.kalX);
+    nvs_get_i16(h, "ky", &ayar.kalY);
+    nvs_get_i16(h, "kz", &ayar.kalZ);
     if (nvs_get_u8(h, "po", &b) == ESP_OK) ayar.pilOlcum = b;
     size_t n = sizeof(ayar.ad);
     if (nvs_get_str(h, "ad", ayar.ad, &n) != ESP_OK) strcpy(ayar.ad, VARSAYILAN.ad);
@@ -74,6 +82,9 @@ void ayar_kaydet(void) {
     nvs_set_u32(h, "gec", ayar.gecikmeMs);
     nvs_set_u8(h, "led", ayar.ledSayisi);
     nvs_set_u16(h, "pk", ayar.pilKal);
+    nvs_set_i16(h, "kx", ayar.kalX);
+    nvs_set_i16(h, "ky", ayar.kalY);
+    nvs_set_i16(h, "kz", ayar.kalZ);
     nvs_set_u8(h, "po", ayar.pilOlcum ? 1 : 0);
     nvs_set_str(h, "ad", ayar.ad);
     nvs_set_str(h, "pin", ayar.pin);

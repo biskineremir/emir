@@ -16,6 +16,7 @@ typedef struct {
     char     pin[9];
     bool     pilOlcum;              // false: pil hiç ölçülmez (uyarı, kritik uyku, OTA pil kontrolü yok)
     uint16_t pilKal;                // pil ölçüm çarpanı x10000 (10000 = 1,0); multimetreye göre düzeltme
+    int16_t  kalX, kalY, kalZ;      // sensör kalibrasyonu: lamba dikken yerçekimi yönü (birim vektör x10000)
 } ayarlar_t;
 
 extern ayarlar_t ayar;

@@ -218,6 +218,7 @@ FT232 seri ekranı (115200) açıkken:
 - [ ] 3 dk sonra `BLE reklam kapali`; 3 hızlı çevirme → mavi yanıp sönme + `gorunur`.
 - [ ] Uyku moduna al → lamba söner, çevirince tepki yok; Uykudan uyandır → kısa yeşil, normal çalışıyor.
 - [ ] Bluetooth ile "ilk_yukleme" dosyasını seç → sayfa daha göndermeden reddediyor.
+- [ ] Lamba dik + sarı → Sensörü kalibre et → yeşil + bip; ters çevir → kırmızı; düzelt → sarı.
 - [ ] Pil ölçümünü düzelt: multimetre değerini yaz → uygulamadaki pil bu değere geliyor.
 - [ ] Wi-Fi güncellemesi: aynı `pardon_v4_guncelleme.bin` dosyasını Safari'den yükle → lamba yeniden başlıyor, ayarlar duruyor.
 - [ ] Bluetooth güncellemesi: aynı dosyayla tekrarla.
@@ -227,7 +228,7 @@ FT232 seri ekranı (115200) açıkken:
 - Bluetooth servisi `7a6b0001-5c1e-4b8e-9f3a-2d1c0e7f9a10`. Karakteristikler:
   - `…0002` ayar: oku/yaz, `sr=;sg=;sb=;sp=;kp=;ses=;onay=;gec=(sn);led=;ad=;pin=`
   - `…0003` durum: bildirim
-  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4), `AC`, `PILKAL:<volt>` (v4.1)
+  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4), `AC`, `PILKAL:<volt>` (v4.1), `KALIBRE` (v4.2)
   - `…0005` OTA verisi
 - Bluetooth'tan gelen yazmalar kuyruğa alınır ve `loop()` içinde uygulanır. Böylece animasyonla çakışmaz.
   NVS kaydı 1,5 sn ertelenir.
@@ -242,6 +243,7 @@ FT232 seri ekranı (115200) açıkken:
   proje adı (`pardon_lamba`). Yanlış dosya ("ilk_yukleme" ya da başka ürünün yazılımı) hemen reddedilir; telefon sayfası da göndermeden önce bakar.
 - **Pil < 3,50 V iken** (istasyonda değilse) güncelleme başlamaz ("PIL DUSUK"). Pil ölçülemiyorsa (bölücü yok) engel yok.
 - **Sağlık kontrolü:** güncellemeden sonra 30 sn içinde Bluetooth hazır olmazsa eski yazılıma dönülür.
+- **Sensör kalibrasyonu (v4.2):** `KALIBRE` komutu. Lamba dik ve hareketsizken 25 örneğin ortalaması alınır, yerçekimi yönü birim vektör olarak NVS'e (`kx`,`ky`,`kz`) yazılır. Yön bu vektörle iç çarpımdan hesaplanır (+0,6 üstü dik, -0,6 altı ters); sensör hangi eksende takılı olursa olsun çalışır. Varsayılan (0,0,1) = eski Z-yukarı davranışı.
 - **Pil ölçümü aç/kapat (v4.1.1):** Davranış bölümündeki "Pil voltajını ölç" anahtarı (`po=0/1`, NVS `po`). Kapalıyken uyarı, kritik uyku ve OTA pil kontrolü yok.
 - **Pil kalibrasyonu:** `PILKAL:<volt>` ile multimetre değerine göre çarpan (0,85–1,15) NVS'e (`pk`) yazılır.
 - Bilerek eklenmeyenler: imzalı OTA (sonra), coredump bölümü (bölüm tablosu değişir, kablo gerekir), light sleep/DFS (WS2812 zamanlaması).

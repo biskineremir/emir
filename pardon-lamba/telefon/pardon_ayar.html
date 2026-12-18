@@ -109,7 +109,10 @@
     <button id="btnVarsayilan" class="ikincil">Varsayılana dön</button>
     <button id="btnKapat" class="tehlike">Uyku moduna al</button>
     <button id="btnAc" style="grid-column:1/-1">Uykudan uyandır</button>
+    <button id="btnKalibre" class="ikincil" style="grid-column:1/-1">Sensörü kalibre et</button>
   </div>
+  <p class="not"><b>Kalibrasyon:</b> lambayı masaya tam düz (dik) koy, sarı yanarken <b>Sensörü kalibre et</b>'e bas ve
+     yarım saniye kıpırdatma. Lamba yeşil yanıp bip derse kaydedildi. Bundan sonra ters çevirince kırmızı olur.</p>
   <p class="not">Uykuda ışık, ses ve sensör kapanır; lamba çevrilse de tepki vermez. Bluetooth açık kalır,
      uyandırmak için bu sayfadan bağlanıp <b>Uykudan uyandır</b>'a bas. (Pili söküp takmak da uyandırır.)
      Uykudayken pil yine de yavaşça biter, birkaç günde bir şarj et.</p>
@@ -300,6 +303,11 @@ $('btnKapat').onclick = () => {
 $('btnAc').onclick = async () => {
   try { const c = bekle('OK:AC'); await komut('AC'); await c; }
   catch (e) { log('Uyandırılamadı: ' + e.message + ' (Bu özellik v4.1 yazılımında var)'); }
+};
+$('btnKalibre').onclick = async () => {
+  if (!confirm('Lamba şu an masada tam düz (dik) ve sarı mı? Tamam\'a basınca yarım saniye kıpırdatma.')) return;
+  try { const c = bekle('OK:KALIBRE', 8000); await komut('KALIBRE'); await c; log('Kalibrasyon kaydedildi. Ters çevirip dene.'); }
+  catch (e) { log('Kalibrasyon olmadı: ' + e.message + ' (Bu özellik v4.2 yazılımında var)'); }
 };
 $('btnPilKal').onclick = async () => {
   const v = $('pilGercek').value.trim().replace(',', '.');

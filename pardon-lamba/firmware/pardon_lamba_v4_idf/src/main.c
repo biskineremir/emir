@@ -35,7 +35,6 @@ static const char *TAG = "pardon";
 
 // ---------------- SABİT AYARLAR (telefondan değişmez) ----------------
 #define SIMETRIK_MOD   false   // true: her çevirme durumu değiştirir
-#define Z_TERS         false   // dikken Z eksi çıkıyorsa true yap
 #define DEBUG          true    // her 0,5 sn durum satırı (FT232 seri ekranı)
 
 #define ISTASYON_ONAY_MS   500
@@ -126,12 +125,13 @@ static void ses_guncelle(void) {
 
 // ---------------- YÖN ----------------
 static yon_t yon_hesapla(float ax, float ay, float az) {
-    if (Z_TERS) az = -az;
-    son_z = az;
+    // Kalibrasyonda kaydedilen "dik" yönüne göre: +1 tam dik, -1 tam ters (sensör nasıl takılmış olursa olsun)
+    float d = (ax * ayar.kalX + ay * ayar.kalY + az * ayar.kalZ) / 10000.0f;
+    son_z = d;
     float b = sqrtf(ax * ax + ay * ay + az * az);
     if (fabsf(b - 1.0f) > HAREKET_G) return BELIRSIZ;
-    if (az >  ESIK_G) return DIK;
-    if (az < -ESIK_G) return TERS;
+    if (d >  ESIK_G) return DIK;
+    if (d < -ESIK_G) return TERS;
     return BELIRSIZ;
 }
 
@@ -405,6 +405,34 @@ static void komut_isle(const char *k) {
         kapali_moddan_cik();
         ble_cevap("OK:AC");
         durum_gonder(true);
+    } else if (!strcmp(k, "KALIBRE")) {                // lamba dik ve hareketsizken: bu yön "dik" olsun
+        if (mpu_yok) { ble_cevap("HATA:SENSOR YOK"); return; }
+        if (kapali)  { ble_cevap("HATA:LAMBA UYKUDA - once uyandir"); return; }
+        float sx = 0, sy = 0, sz = 0, mn = 9, mx = 0, ax, ay, az;
+        int n = 0;
+        for (int i = 0; i < 25; i++) {                 // ~0,5 sn ortalama
+            if (mpu_ivme(&ax, &ay, &az)) {
+                float b = sqrtf(ax * ax + ay * ay + az * az);
+                if (b < mn) mn = b;
+                if (b > mx) mx = b;
+                sx += ax; sy += ay; sz += az; n++;
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        float u = sqrtf(sx * sx + sy * sy + sz * sz) / (n ? n : 1);
+        if (n < 20 || mx - mn > 0.08f || u < 0.85f || u > 1.15f) { ble_cevap("HATA:KIPIRDADI - lamba dururken tekrar dene"); return; }
+        float l = sqrtf(sx * sx + sy * sy + sz * sz);
+        ayar.kalX = (int16_t)lroundf(sx / l * 10000.0f);
+        ayar.kalY = (int16_t)lroundf(sy / l * 10000.0f);
+        ayar.kalZ = (int16_t)lroundf(sz / l * 10000.0f);
+        ayar_kaydet();
+        // Yön takibini sıfırla: şu anki duruş "dik" -> sarı devam eder
+        onayli_yon = aday_yon = komb_yon = komb_aday = BELIRSIZ;
+        if (mod == CAGRI) { mod = NORMAL; yon_modu = NORMAL; }
+        isaret_ver(YESIL, 800);
+        ses_cal(SES(ISTASYON_SES));
+        ESP_LOGI(TAG, "Kalibrasyon: dik = (%d, %d, %d)", ayar.kalX, ayar.kalY, ayar.kalZ);
+        ble_cevap("OK:KALIBRE");
     } else if (!strncmp(k, "PILKAL:", 7)) {            // multimetrede ölçülen gerçek pil voltajı (V); 0 = sıfırla
         float gercek = strtof(k + 7, NULL);
         if (gercek == 0) { ayar.pilKal = 10000; }
@@ -593,7 +621,7 @@ void app_main(void) {
 
         if (DEBUG && simdi - son_debug >= 500) {
             son_debug = simdi;
-            printf("Z: %.2f  istasyon mV: %d  mod: %s  BLE: %s%s\n", son_z, istasyon_mv(), mod_adi(),
+            printf("Dik: %.2f  istasyon mV: %d  mod: %s  BLE: %s%s\n", son_z, istasyon_mv(), mod_adi(),
                    ble_bagli ? "bagli" : (ble_reklamda() ? "gorunur" : "kapali"),
                    wifi_acik() ? "  WIFI: acik" : "");
         }

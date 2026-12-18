@@ -1,2 +1,2 @@
 #pragma once
-#define FW_SURUM "4.1.1-idf"
+#define FW_SURUM "4.2.0-idf"
