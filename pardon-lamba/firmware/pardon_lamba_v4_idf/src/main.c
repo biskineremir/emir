@@ -42,6 +42,7 @@ static const char *TAG = "pardon";
 #define PIL_UYARI          3.45f
 #define PIL_NORMAL         3.60f
 #define PIL_KRITIK         3.25f
+#define PIL_OLCUM_YOK      2.50f    // bunun altı "ölçüm yok" sayılır (Li-ion bu kadar düşükken kart zaten çalışmaz)
 #define UYKU_KONTROL_SN    20       // pil bitince kaç sn'de bir istasyon kontrolü
 #define ISTASYON_MV        1500     // GPIO1'de bu kadar mV varsa altta 5 V var
 
@@ -79,7 +80,7 @@ static bool istasyon_ham = false;
 static uint32_t istasyon_degisim = 0;
 static bool pil_zayif = false, mpu_yok = false;
 static int kritik_sayac = 0;
-static float son_pil_v = 0, son_z = 0;
+static float son_pil_v = -1, son_z = 0;
 static renk_t mevcut = { 0, 0, 0 };
 static uint32_t son_sensor = 0, son_cizim = 0, son_pil = 0, son_debug = 0, son_istasyon = 0;
 
@@ -267,10 +268,18 @@ static float pil_oku(void) {
 }
 
 static void pil_guncelle(void) {
-    float v = pil_oku();
+    // Bölücü sökülmüşse (ya da okunan değer bir Li-ion için imkânsız derecede düşükse)
+    // pil ölçülemiyor demektir: uyarı ve kritik uyku devre dışı, uygulamada pil "yok" görünür.
+    float v = pil_bolucu_var() ? pil_oku() : 0;
+    if (v < PIL_OLCUM_YOK) {
+        if (son_pil_v != 0) ESP_LOGW(TAG, "Pil olcumu yok (bolucu takili degil) - pil korumasi kapali");
+        son_pil_v = 0; kritik_sayac = 0; pil_zayif = false;
+        return;
+    }
     son_pil_v = v;
     ESP_LOGI(TAG, "Pil: %.2f V", v);
-    if (v < PIL_KRITIK && mod != ISTASYON) { if (++kritik_sayac >= 3) pil_kritik_uyku(); }
+    bool guncelleme = ota_aktif || wifi_acik();          // güncelleme sürerken asla uyuma
+    if (v < PIL_KRITIK && mod != ISTASYON && !guncelleme) { if (++kritik_sayac >= 3) pil_kritik_uyku(); }
     else kritik_sayac = 0;
     if (v < PIL_UYARI)  pil_zayif = true;
     if (v > PIL_NORMAL) pil_zayif = false;

@@ -174,6 +174,12 @@ Daha iyi pil için, kolaydan zora:
 2. **İşlemciyi 80 MHz'e düşür:** v4'te `sdkconfig.defaults` içindeki `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y` satırının başındaki `#` işaretini kaldır (v3'te `setup()` içine `setCpuFrequencyMhz(80);`). ~5 mA kazanç, yani %4–5 daha uzun ışık. Varsayılan olarak açmadım, çünkü önce denemek gerekiyor.
 3. **Uykuda haftalar–aylar için:** LED beslemesini kesen P-MOSFET (AO3401). Uyku akımı ~11–36 mA'dan ~0,5–2 mA'ya iner. İstersen sonra adım adım kablo tablosuyla eklerim.
 
+
+> **Pil bölücüsü sökülürse (v4.0.1+):** Lamba açılışta ve her 30 sn'de GPIO3'ün iç pull-down'ını kısa süre açıp
+> bölücünün takılı olup olmadığına bakar. Takılı değilse pil uyarısı ve "pil kritik" uykusu kapanır, uygulamada pil
+> "ölçülmüyor" görünür. Bölücüyü geri takınca koruma kendiliğinden geri gelir. Güncelleme (OTA) sürerken lamba
+> hiçbir koşulda pil yüzünden uyumaz.
+
 ## 8. LED kolonundaki gölge sorunu
 
 Sebep: LED'ler doğrudan beyaz borunun iç yüzeyine yapışınca boru ışığı **dağıtamıyor**. Her LED bir

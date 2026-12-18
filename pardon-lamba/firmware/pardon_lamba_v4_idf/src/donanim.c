@@ -5,6 +5,7 @@
 #include "driver/rmt_tx.h"
 #include "driver/ledc.h"
 #include "driver/gpio.h"
+#include "esp_rom_sys.h"
 #include "driver/i2c_master.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
@@ -127,6 +128,18 @@ static int adc_mv(adc_channel_t kanal) {
 
 int istasyon_mv(void) { return adc_mv(ADC_CHANNEL_1); }
 int pil_mv(void)      { return adc_mv(ADC_CHANNEL_3); }
+
+// Pil bölücüsü (100k/100k) takılı mı? GPIO3'ün iç pull-down'ını (~45k) kısa süre açıp ölçeriz:
+// bölücü varsa pin hâlâ ~0,8-1 V görür; bölücü sökülmüşse pin boşta kalır ve ~0 V'a çekilir.
+bool pil_bolucu_var(void) {
+    gpio_pulldown_en(PIN_PIL);
+    esp_rom_delay_us(200);
+    int toplam = 0;
+    for (int i = 0; i < 4; i++) toplam += adc_mv(ADC_CHANNEL_3);
+    gpio_pulldown_dis(PIN_PIL);
+    esp_rom_delay_us(200);
+    return (toplam / 4) > 250;
+}
 
 // ================= MPU6050 (I2C) =================
 #define MPU_ADRES 0x68

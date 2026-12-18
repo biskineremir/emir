@@ -30,6 +30,7 @@ void buzzer_sustur(void);       // tamamen sustur, pini serbest bırak
 void adc_baslat(void);
 int  istasyon_mv(void);
 int  pil_mv(void);              // bölücü sonrası (pil = 2 x bu değer)
+bool pil_bolucu_var(void);      // false: bölücü sökülmüş, pil ölçülemiyor
 
 // MPU6050
 bool mpu_bus_baslat(void);      // I2C hattını kur ve sensörü ara

@@ -197,7 +197,7 @@ function cevapGeldi(s) {
 function durumGeldi(s) {
   const d = ayristir(s);
   if (d.wifi === '0') goster('wifiBilgi', false);
-  if (d.pil) $('dPil').textContent = d.pil + ' V';
+  if (d.pil) $('dPil').textContent = parseFloat(d.pil) > 0 ? d.pil + ' V' : 'ölçülmüyor';
   if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj' }[d.mod] || d.mod;
 }
 
