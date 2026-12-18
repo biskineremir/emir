@@ -10,7 +10,8 @@
     - Pil azalınca her 10 sn'de iki kısa göz kırpma; pil kritikse derin uyku
   Eklenenler:
     - Bluetooth (NimBLE) ile ayar; ayarlar NVS'te kalıcı
-    - Uygulamadan KAPAT -> derin uyku. Açmak: ters çevir ~3 sn, düzelt (ya da istasyona koy)
+    - Uygulamadan KAPAT -> uyku: ışık, ses ve sensör kapalı, sadece Bluetooth açık.
+      Açmak yalnızca uygulamadan (AC komutu) ya da pili söküp takarak.
     - Güncelleme: Bluetooth ile (yavaş, uygulamadan) veya Wi-Fi ile (hızlı, Safari'den)
     - Yeni yazılım açılamazsa bootloader eski yazılıma geri döner (rollback)
 */
@@ -23,6 +24,7 @@
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_attr.h"
+#include "esp_task_wdt.h"
 #include "donanim.h"
 #include "ayarlar.h"
 #include "ble.h"
@@ -46,8 +48,8 @@ static const char *TAG = "pardon";
 #define UYKU_KONTROL_SN    20       // pil bitince kaç sn'de bir istasyon kontrolü
 #define ISTASYON_MV        1500     // GPIO1'de bu kadar mV varsa altta 5 V var
 
-#define KAPALI_KONTROL_MS    2000   // kapalıyken kaç ms'de bir hareket kontrolü
-#define KAPALI_TERS_PENCERE  5      // ters görüldükten sonra bu kadar kontrol içinde düzeltilmeli
+#define OTA_MIN_PIL        3.50f    // bunun altında (istasyonda değilse) güncelleme başlamaz
+#define SAGLIK_SURE_MS     30000    // güncellemeden sonra bu sürede sağlıklı açılmazsa eski yazılıma dön
 
 #define ACILIS_REKLAM_MS   (3UL * 60 * 1000)   // açılışta Bluetooth görünür
 #define HAREKET_REKLAM_MS  (3UL * 60 * 1000)   // 3x çevirme sonrası görünür
@@ -90,8 +92,10 @@ static void isaret_ver(renk_t r, uint32_t sure) { isaret_renk = r; isaret_bas = 
 static bool isaret_suruyor(void) { return millis() - isaret_bas < isaret_sure; }
 
 // Derin uykuda kaybolmayan değişkenler
-RTC_DATA_ATTR static uint8_t uyku_nedeni = 0;       // 0 yok, 1 pil kritik, 2 kapatıldı
-RTC_DATA_ATTR static uint8_t kapali_ters_adim = 0;
+RTC_DATA_ATTR static uint8_t uyku_nedeni = 0;       // 0 yok, 1 pil kritik
+
+static bool kapali = false;                          // uygulamadan uykuya alındı (Bluetooth açık)
+static const char *reset_adi = "?";
 
 // ---------------- SES ----------------
 typedef struct { int frekans; int sure; } nota_t;   // frekans 0 = sessizlik
@@ -224,8 +228,10 @@ static void pil_kritik_uyku(void) {
     uyu(1, UYKU_KONTROL_SN * 1000);
 }
 
+// Uygulamadan "uyku": ışık, ses ve sensör kapanır; Bluetooth görünür kalır ki uygulamadan açılabilsin.
 static void kapali_moda_gec(void) {
-    ESP_LOGI(TAG, ">> KAPALI. Acmak icin: ters cevir, 3 sn bekle, duzelt.");
+    if (kapali) return;
+    ESP_LOGI(TAG, ">> UYKU (kapali). Acmak icin uygulamadan 'Ac'.");
     for (int i = 20; i >= 0; i--) {               // yavaşça sön
         float k = i / 20.0f;
         led_doldur(ayar.ledSayisi, mevcut.r * k, mevcut.g * k, mevcut.b * k);
@@ -233,22 +239,24 @@ static void kapali_moda_gec(void) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
     led_sondur();
+    mevcut = SIYAH;
+    calan = NULL;
     buzzer_sustur();
-    mpu_dusuk_guc();
-    kapali_ters_adim = 0;
-    uyu(2, KAPALI_KONTROL_MS);
+    if (!mpu_yok) mpu_uyut();
+    kapali = true;
 }
 
-// Kapalıyken her uyanışta: ters gördüysek ve şimdi dikse -> aç
-static bool kapali_acilma_kontrolu(void) {
-    yon_t y = BELIRSIZ;
-    float ax, ay, az;
-    if (mpu_bus_baslat() && mpu_ivme(&ax, &ay, &az)) y = yon_hesapla(ax, ay, az);
-    if (y == TERS) { kapali_ters_adim = 1; return false; }
-    if (kapali_ters_adim == 0) return false;
-    if (y == DIK) return true;
-    if (++kapali_ters_adim > KAPALI_TERS_PENCERE) kapali_ters_adim = 0;
-    return false;
+static void kapali_moddan_cik(void) {
+    if (!kapali) return;
+    kapali = false;
+    if (!mpu_yok) mpu_uyandir();
+    // Yön takibini sıfırla: lamba o an nasıl duruyorsa oradan devam eder (ters duruyorsa çağrı başlar)
+    onayli_yon = aday_yon = komb_yon = komb_aday = BELIRSIZ;
+    yon_modu = NORMAL;
+    if (mod != ISTASYON) mod = NORMAL;
+    isaret_ver(YESIL, 600);
+    ses_cal(SES(ISTASYON_SES));
+    ESP_LOGI(TAG, ">> ACILDI");
 }
 
 // Uykudan uyandıysak LED/Bluetooth açmadan kısa kontrol; gerekmiyorsa hemen geri uyu (~birkaç ms)
@@ -257,14 +265,13 @@ static void erken_uyanma_kontrolu(void) {
     adc_baslat();
     bool istasyonda = istasyon_mv() >= ISTASYON_MV;
     if (uyku_nedeni == 1 && !istasyonda) uyu(1, UYKU_KONTROL_SN * 1000);
-    if (uyku_nedeni == 2 && !istasyonda && !kapali_acilma_kontrolu()) uyu(2, KAPALI_KONTROL_MS);
 }
 
 // ---------------- PİL ----------------
 static float pil_oku(void) {
     int toplam = 0;
     for (int i = 0; i < 8; i++) toplam += pil_mv();
-    return (toplam / 8.0f) * 2.0f / 1000.0f;
+    return (toplam / 8.0f) * 2.0f / 1000.0f * (ayar.pilKal / 10000.0f);   // kalibrasyon çarpanı
 }
 
 static void pil_guncelle(void) {
@@ -273,11 +280,12 @@ static void pil_guncelle(void) {
     float v = pil_bolucu_var() ? pil_oku() : 0;
     if (v < PIL_OLCUM_YOK) {
         if (son_pil_v != 0) ESP_LOGW(TAG, "Pil olcumu yok (bolucu takili degil) - pil korumasi kapali");
-        son_pil_v = 0; kritik_sayac = 0; pil_zayif = false;
+        son_pil_v = 0; kritik_sayac = 0; pil_zayif = false; ota_pil_yetersiz = false;
         return;
     }
     son_pil_v = v;
     ESP_LOGI(TAG, "Pil: %.2f V", v);
+    ota_pil_yetersiz = (v < OTA_MIN_PIL && mod != ISTASYON);
     bool guncelleme = ota_aktif || wifi_acik();          // güncelleme sürerken asla uyuma
     if (v < PIL_KRITIK && mod != ISTASYON && !guncelleme) { if (++kritik_sayac >= 3) pil_kritik_uyku(); }
     else kritik_sayac = 0;
@@ -332,7 +340,10 @@ static uint32_t kayit_zamani = 0, son_durum = 0, son_reklam_kontrol = 0;
 static uint32_t yeniden_zamani = 0, kapat_zamani = 0;
 static bool gecerli_isaretlendi = false;
 
-static const char *mod_adi(void) { return mod == CAGRI ? "CAGRI" : (mod == ISTASYON ? "ISTASYON" : "NORMAL"); }
+static const char *mod_adi(void) {
+    if (kapali) return "KAPALI";
+    return mod == CAGRI ? "CAGRI" : (mod == ISTASYON ? "ISTASYON" : "NORMAL");
+}
 
 static void ble_isim_yap(char *b, size_t n) {
     snprintf(b, n, "Pardon %s", ayar.ad);
@@ -346,10 +357,10 @@ static void ayar_metnini_guncelle(void) {
 }
 
 static void durum_gonder(bool bildir) {
-    char b[128];
-    snprintf(b, sizeof(b), "pil=%.2f;mod=%s;ist=%d;z=%.2f;ota=%lu/%lu;wifi=%d",
+    char b[160];
+    snprintf(b, sizeof(b), "pil=%.2f;mod=%s;ist=%d;z=%.2f;ota=%lu/%lu;wifi=%d;rst=%s",
              son_pil_v, mod_adi(), mod == ISTASYON, son_z,
-             (unsigned long)ota_alinan, (unsigned long)ota_toplam, wifi_acik());
+             (unsigned long)ota_alinan, (unsigned long)ota_toplam, wifi_acik(), reset_adi);
     ble_durum_ayarla(b, bildir);
 }
 
@@ -385,6 +396,25 @@ static void komut_isle(const char *k) {
     } else if (!strcmp(k, "KAPAT")) {
         ble_cevap("OK:KAPAT");
         kapat_zamani = millis() + 600;                 // cevap telefona ulaşsın
+    } else if (!strcmp(k, "AC")) {
+        kapat_zamani = 0;
+        kapali_moddan_cik();
+        ble_cevap("OK:AC");
+        durum_gonder(true);
+    } else if (!strncmp(k, "PILKAL:", 7)) {            // multimetrede ölçülen gerçek pil voltajı (V); 0 = sıfırla
+        float gercek = strtof(k + 7, NULL);
+        if (gercek == 0) { ayar.pilKal = 10000; }
+        else {
+            if (son_pil_v <= 0) { ble_cevap("HATA:PIL OLCULMUYOR (bolucu takili degil)"); return; }
+            float ham = son_pil_v / (ayar.pilKal / 10000.0f);
+            float c = gercek / ham;
+            if (c < 0.85f || c > 1.15f) { ble_cevap("HATA:FARK COK BUYUK - kablolamayi kontrol et"); return; }
+            ayar.pilKal = (uint16_t)(c * 10000.0f + 0.5f);
+        }
+        kayit_bekliyor = true; kayit_zamani = millis() + 300;
+        pil_guncelle();
+        char c[48]; snprintf(c, sizeof(c), "OK:PILKAL %.2f V", son_pil_v); ble_cevap(c);
+        durum_gonder(true);
     } else if (!strcmp(k, "YENIDEN")) {
         ble_cevap("OK:YENIDEN");
         yeniden_zamani = millis() + 600;
@@ -398,14 +428,14 @@ static void komut_isle(const char *k) {
     } else if (!strncmp(k, "OTA:", 4)) {
         ota_iptal();
         if (ota_baslat(strtoul(k + 4, NULL, 10))) ble_cevap("OTA_HAZIR");
-        else ble_cevap("HATA:OTA_BASLAT");
+        else { char c[80]; snprintf(c, sizeof(c), "HATA:%s", ota_hata); ble_cevap(c); }
     } else if (!strcmp(k, "OTA_BITIR")) {
         esp_err_t e = ota_bitir();
         if (e == ESP_OK) { ble_cevap("OTA_TAMAM"); yeniden_zamani = millis() + 1500; }
         else { char c[64]; snprintf(c, sizeof(c), "HATA:OTA_BITIR %s", esp_err_to_name(e)); ble_cevap(c); }
     } else if (!strcmp(k, "OTA_IPTAL")) {
         ota_iptal();
-        ble_cevap("OK:OTA_IPTAL");
+        char c[80]; snprintf(c, sizeof(c), "OK:OTA_IPTAL %s", ota_hata); ble_cevap(c);
     } else if (!strcmp(k, "WIFI")) {                   // hızlı güncelleme için Wi-Fi aç
         char ssid[32], sifre[20], c[120];
         snprintf(ssid, sizeof(ssid), "Pardon-%s", ayar.ad);
@@ -424,6 +454,7 @@ static void komut_isle(const char *k) {
 
 static bool reklam_gerekli(uint32_t simdi) {
     if (mpu_yok) return true;                                      // arıza: güncelleme yapılabilsin
+    if (kapali) return true;                                       // uykuda: uygulamadan açılabilsin
     if (simdi < ACILIS_REKLAM_MS) return true;                     // açılıştan sonra 3 dk
     if (mod == ISTASYON) return true;                              // şarj olurken
     if ((int32_t)(hareket_reklam_bitis - simdi) > 0) return true;  // 3x çevirme
@@ -468,7 +499,9 @@ static void iletisim_gorevi(uint32_t simdi) {
     if (wifi_acik() && !ota_aktif && simdi - wifi_son_islem() > WIFI_BOSTA_MS) wifi_ap_durdur();
 
     // Yeni yazılım: Bluetooth hazır ve 5 sn sorunsuz çalıştıysa kalıcı yap
+    // Güncellemeden sonra 30 sn içinde Bluetooth hazır olmadıysa yeni yazılım sağlıksız: eskisine dön
     if (!gecerli_isaretlendi && ble_hazir && simdi > 5000) { ota_gecerli_isaretle(); gecerli_isaretlendi = true; }
+    if (!gecerli_isaretlendi && simdi > SAGLIK_SURE_MS && ota_dogrulama_bekliyor()) ota_geri_don();
 
     if (kayit_bekliyor && (int32_t)(simdi - kayit_zamani) >= 0) { kayit_bekliyor = false; ayar_kaydet(); }
     if (ota_tamam_yeniden_baslat && !yeniden_zamani) yeniden_zamani = simdi + 1500;
@@ -486,9 +519,24 @@ static void iletisim_gorevi(uint32_t simdi) {
 static void hata_goster(void) {   // sensör yoksa turuncu yanıp söner; Bluetooth açık kalır
     while (true) {
         led_doldur(ayar.ledSayisi, 60, 20, 0); led_goster(ayar.ledSayisi);
-        for (int i = 0; i < 30; i++) { iletisim_gorevi(millis()); vTaskDelay(pdMS_TO_TICKS(10)); }
+        for (int i = 0; i < 30; i++) { iletisim_gorevi(millis()); esp_task_wdt_reset(); vTaskDelay(pdMS_TO_TICKS(10)); }
         led_sondur();
-        for (int i = 0; i < 70; i++) { iletisim_gorevi(millis()); vTaskDelay(pdMS_TO_TICKS(10)); }
+        for (int i = 0; i < 70; i++) { iletisim_gorevi(millis()); esp_task_wdt_reset(); vTaskDelay(pdMS_TO_TICKS(10)); }
+    }
+}
+
+static const char *reset_nedeni_adi(esp_reset_reason_t r) {
+    switch (r) {
+    case ESP_RST_POWERON:   return "guc verildi";
+    case ESP_RST_SW:        return "yazilimla";
+    case ESP_RST_PANIC:     return "COKME";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       return "TAKILMA (bekci)";
+    case ESP_RST_DEEPSLEEP: return "uykudan";
+    case ESP_RST_BROWNOUT:  return "VOLTAJ DUSTU";
+    case ESP_RST_EXT:       return "reset pini";
+    default:                return "diger";
     }
 }
 
@@ -496,13 +544,13 @@ static void hata_goster(void) {   // sensör yoksa turuncu yanıp söner; Blueto
 void app_main(void) {
     erken_uyanma_kontrolu();                 // gerekmiyorsa burada geri uyur
     uyku_nedeni = 0;
-    kapali_ters_adim = 0;
+    reset_adi = reset_nedeni_adi(esp_reset_reason());
 
     adc_baslat();
     buzzer_sustur();
     ayar_nvs_baslat();
     ayar_yukle();
-    ESP_LOGI(TAG, "Pardon Lambasi v%s - %s", FW_SURUM, ayar.ad);
+    ESP_LOGI(TAG, "Pardon Lambasi v%s - %s (acilis nedeni: %s)", FW_SURUM, ayar.ad, reset_adi);
 
     led_baslat();
     led_sondur();
@@ -513,6 +561,7 @@ void app_main(void) {
     ayar_metnini_guncelle();
     durum_gonder(false);
 
+    esp_task_wdt_add(NULL);                  // ana döngü 5 sn takılırsa kart kendini yeniden başlatır
     if (!mpu_baslat()) {
         ESP_LOGE(TAG, "MPU6050 bulunamadi! Kablolari kontrol et.");
         mpu_yok = true;
@@ -523,9 +572,17 @@ void app_main(void) {
 
     while (true) {
         uint32_t simdi = millis();
-        if (simdi - son_sensor   >= 50)    { son_sensor   = simdi; yon_guncelle(); }
-        if (simdi - son_istasyon >= 50)    { son_istasyon = simdi; istasyon_guncelle(); }
-        if (simdi - son_cizim    >= 20)    { son_cizim    = simdi; ciz(); }
+        if (!kapali) {
+            if (simdi - son_sensor   >= 50) { son_sensor   = simdi; yon_guncelle(); }
+            if (simdi - son_istasyon >= 50) { son_istasyon = simdi; istasyon_guncelle(); }
+        }
+        if (simdi - son_cizim >= 20) {
+            son_cizim = simdi;
+            static bool ota_cizildi = false;
+            if (!kapali) ciz();
+            else if (ota_aktif) { ciz(); ota_cizildi = true; }        // uykudayken de ilerleme görünsün
+            else if (ota_cizildi) { led_sondur(); ota_cizildi = false; }
+        }
         if (simdi - son_pil      >= 30000) { son_pil      = simdi; pil_guncelle(); }
         ses_guncelle();
         iletisim_gorevi(simdi);
@@ -536,6 +593,7 @@ void app_main(void) {
                    ble_bagli ? "bagli" : (ble_reklamda() ? "gorunur" : "kapali"),
                    wifi_acik() ? "  WIFI: acik" : "");
         }
-        vTaskDelay(1);                       // 1 ms: diğer görevlere (Bluetooth, Wi-Fi) zaman bırak
+        esp_task_wdt_reset();
+        vTaskDelay(kapali && !ota_aktif ? pdMS_TO_TICKS(20) : 1);   // uykuda daha seyrek dön: daha az akım
     }
 }

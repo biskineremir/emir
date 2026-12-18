@@ -38,3 +38,11 @@ CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 
 # Pil icin istersen islemciyi 80 MHz'e dusur (once dene):
 # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y
+
+# Bekci (watchdog): ana dongu 5 sn takilirsa kart kendini yeniden baslatsin
+# (varsayilanda sadece log basar, kart takili kalir)
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=5
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_BROWNOUT_DET=y

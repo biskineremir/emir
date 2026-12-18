@@ -37,4 +37,5 @@ bool mpu_bus_baslat(void);      // I2C hattını kur ve sensörü ara
 bool mpu_baslat(void);          // normal çalışma moduna al
 void mpu_dusuk_guc(void);       // sadece ivmeölçer, 1,25 Hz (kapalı mod)
 void mpu_uyut(void);
+void mpu_uyandir(void);           // mpu_uyut / mpu_dusuk_guc sonrası tekrar tam çalışma
 bool mpu_ivme(float *ax, float *ay, float *az);

@@ -1,4 +1,4 @@
-# Pardon Lambası – v4 (ESP-IDF) · Bluetooth ayar · uyku · Bluetooth/Wi-Fi güncelleme
+# Pardon Lambası – v4.1 (ESP-IDF) · Bluetooth ayar · uyku · Bluetooth/Wi-Fi güncelleme
 
 > Durum: v4 **derleniyor** (PlatformIO + ESP-IDF 5.5, Arduino yok) ama **gerçek lambada henüz
 > denenmedi**. İlk denemeyi tek lambada, aşağıdaki "Test listesi"yle yap.
@@ -115,9 +115,11 @@ Lamba Bluetooth'ta sürekli **görünmez**. Sadece şu üç durumda görünür:
 
 ## 5. Uygulamadan kapatma (uyku)
 
-- **Kapat** düğmesi: lamba yavaşça söner ve uykuya geçer. Bluetooth kapanır.
-- **Açmak için:** lambayı ters çevir, ~3 sn bekle, düzelt. Lamba 2 sn içinde yanar. Ya da istasyona koy.
-- İstasyondayken kapatırsan lamba şarj moduna geri döner. İstasyondan alınca yanar.
+- **Uyku moduna al** düğmesi (v4.1+): lamba yavaşça söner. Işık, ses ve hareket sensörü kapanır; lamba çevrilse
+  ya da istasyona konsa da tepki vermez. **Bluetooth açık kalır** (her zaman görünür).
+- **Uyandırmak için:** sayfadan bağlan → PIN → **Uykudan uyandır**. Lamba kısa yeşil yanar ve normal çalışır.
+  Pili söküp takmak da uyandırır (uyku durumu kalıcı kaydedilmez).
+- Uyku derin uyku değildir (derin uykuda Bluetooth çalışmaz); bu yüzden pil yine yavaşça biter, aşağıdaki tabloya bak.
 - Tam kapanmıyor: LED'ler sönükken de az akım çeker. Hesap aşağıda.
 
 ## 6. Güncelleme (kablosuz)
@@ -155,7 +157,7 @@ Kabuller:
 | + Bluetooth görünür (500 ms aralık) | +0,3–3 mA | aynı | %1–3 kısalma (sürekli açık olsa bile) |
 | + Bluetooth bağlı | +2–5 mA | aynı | bağlıyken |
 | Wi-Fi açık (sadece güncelleme sırasında, v4) | +80–100 mA | aynı | 5 dk açık kalsa ≈ 8 mAh (pilin %0,3'ü) |
-| Uygulamadan **kapatıldı** (uyku) | ~11–20 mA | ~19–36 mA | ~6–11 gün / ~3,5–6 gün |
+| Uygulamadan **uykuya alındı** (v4.1: Bluetooth açık) | ~30–45 mA (tahmini, ölçülmedi) | ~40–55 mA | ~3–4 gün / ~2,5–3 gün |
 | Pil kritik uykusu (v2 ile aynı, MPU artık uyutuluyor) | yukarıdakine yakın | | |
 
 Pencerelerin pile etkisi:
@@ -214,7 +216,9 @@ FT232 seri ekranı (115200) açıkken:
 - [ ] Ses kapalı → ters çevirince ses yok.
 - [ ] Lambayı kapatıp açınca (pili çıkar-tak) ayarlar duruyor.
 - [ ] 3 dk sonra `BLE reklam kapali`; 3 hızlı çevirme → mavi yanıp sönme + `gorunur`.
-- [ ] Kapat → lamba söner; ters çevir, 3 sn bekle, düzelt → yanıyor.
+- [ ] Uyku moduna al → lamba söner, çevirince tepki yok; Uykudan uyandır → kısa yeşil, normal çalışıyor.
+- [ ] Bluetooth ile "ilk_yukleme" dosyasını seç → sayfa daha göndermeden reddediyor.
+- [ ] Pil ölçümünü düzelt: multimetre değerini yaz → uygulamadaki pil bu değere geliyor.
 - [ ] Wi-Fi güncellemesi: aynı `pardon_v4_guncelleme.bin` dosyasını Safari'den yükle → lamba yeniden başlıyor, ayarlar duruyor.
 - [ ] Bluetooth güncellemesi: aynı dosyayla tekrarla.
 
@@ -223,10 +227,21 @@ FT232 seri ekranı (115200) açıkken:
 - Bluetooth servisi `7a6b0001-5c1e-4b8e-9f3a-2d1c0e7f9a10`. Karakteristikler:
   - `…0002` ayar: oku/yaz, `sr=;sg=;sb=;sp=;kp=;ses=;onay=;gec=(sn);led=;ad=;pin=`
   - `…0003` durum: bildirim
-  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4)
+  - `…0004` komut: `PIN:x`, `BUL`, `KAPAT`, `YENIDEN`, `VARSAYILAN`, `OTA:<boyut>`, `OTA_BITIR`, `OTA_IPTAL`, `WIFI`, `WIFI_KAPAT` (son ikisi v4), `AC`, `PILKAL:<volt>` (v4.1)
   - `…0005` OTA verisi
 - Bluetooth'tan gelen yazmalar kuyruğa alınır ve `loop()` içinde uygulanır. Böylece animasyonla çakışmaz.
   NVS kaydı 1,5 sn ertelenir.
 - PIN basit bir uygulama katmanı koruması. 5 yanlış denemede bağlantı kesilir.
-- Kapalı mod derin uykudur. Kart 2 sn'de bir uyanır, MPU6050 düşük güç modunda (1,25 Hz) kalır.
+- Uyku modu (v4.1) derin uyku değildir: ana döngü 20 ms'de bir döner, LED/ses/MPU kapalı, BLE reklamı 500 ms aralıkla açık.
+  Derin uyku yalnızca "pil kritik" durumunda kullanılır (istasyona konunca uyanır).
+
+### v4.1 güvenilirlik eklemeleri (ESP32-C3 IDF rehberinden uyarlandı)
+- **Bekçi (Task WDT):** ana döngü 5 sn takılırsa kart kendini yeniden başlatır (`CONFIG_ESP_TASK_WDT_PANIC=y`).
+- **Açılış nedeni** durumda görünür (`rst=`): güç verildi / yazılımla / COKME / TAKILMA (bekci) / VOLTAJ DUSTU / uykudan.
+- **Güncelleme dosyası ilk pakette kontrol edilir:** 0xE9, çip kimliği (C3 = 5), uygulama açıklaması (0xABCD5432) ve
+  proje adı (`pardon_lamba`). Yanlış dosya ("ilk_yukleme" ya da başka ürünün yazılımı) hemen reddedilir; telefon sayfası da göndermeden önce bakar.
+- **Pil < 3,50 V iken** (istasyonda değilse) güncelleme başlamaz ("PIL DUSUK"). Pil ölçülemiyorsa (bölücü yok) engel yok.
+- **Sağlık kontrolü:** güncellemeden sonra 30 sn içinde Bluetooth hazır olmazsa eski yazılıma dönülür.
+- **Pil kalibrasyonu:** `PILKAL:<volt>` ile multimetre değerine göre çarpan (0,85–1,15) NVS'e (`pk`) yazılır.
+- Bilerek eklenmeyenler: imzalı OTA (sonra), coredump bölümü (bölüm tablosu değişir, kablo gerekir), light sleep/DFS (WS2812 zamanlaması).
 - GPIO 2/8/9/20/21 kullanılmadı.

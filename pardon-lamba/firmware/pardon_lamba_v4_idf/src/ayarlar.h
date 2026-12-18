@@ -14,6 +14,7 @@ typedef struct {
     uint8_t  ledSayisi;
     char     ad[21];
     char     pin[9];
+    uint16_t pilKal;                // pil ölçüm çarpanı x10000 (10000 = 1,0); multimetreye göre düzeltme
 } ayarlar_t;
 
 extern ayarlar_t ayar;

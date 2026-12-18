@@ -67,6 +67,7 @@
     <div><b id="dPil">–</b><span>Pil</span></div>
     <div><b id="dMod">–</b><span>Mod</span></div>
     <div><b id="dFw">–</b><span>Yazılım</span></div>
+    <div><b id="dRst">–</b><span>Son açılış</span></div>
   </div>
 </section>
 
@@ -104,9 +105,15 @@
     <button id="btnBul" class="ikincil">Lambayı bul</button>
     <button id="btnYeniden" class="ikincil">Yeniden başlat</button>
     <button id="btnVarsayilan" class="ikincil">Varsayılana dön</button>
-    <button id="btnKapat" class="tehlike">Kapat (uyku)</button>
+    <button id="btnKapat" class="tehlike">Uyku moduna al</button>
+    <button id="btnAc" style="grid-column:1/-1">Uykudan uyandır</button>
   </div>
-  <p class="not">Kapalı lambayı açmak için: ters çevir, ~3 saniye bekle, düzelt. Ya da istasyona koy.</p>
+  <p class="not">Uykuda ışık, ses ve sensör kapanır; lamba çevrilse de tepki vermez. Bluetooth açık kalır,
+     uyandırmak için bu sayfadan bağlanıp <b>Uykudan uyandır</b>'a bas. (Pili söküp takmak da uyandırır.)
+     Uykudayken pil yine de yavaşça biter, birkaç günde bir şarj et.</p>
+  <label for="pilGercek" style="margin-top:14px">Pil ölçümünü düzelt: multimetrede ölçtüğün pil voltajı</label>
+  <div class="satir"><input id="pilGercek" type="text" inputmode="decimal" placeholder="ör. 3.95"><button id="btnPilKal" class="ikincil" style="flex:0 0 110px">Düzelt</button></div>
+  <p class="not">Uygulamadaki pil değeri multimetreden farklıysa ölçtüğünü yaz. Sıfırlamak için 0 yaz.</p>
 </section>
 
 <section id="bolumOta" class="gizli">
@@ -198,7 +205,8 @@ function durumGeldi(s) {
   const d = ayristir(s);
   if (d.wifi === '0') goster('wifiBilgi', false);
   if (d.pil) $('dPil').textContent = parseFloat(d.pil) > 0 ? d.pil + ' V' : 'ölçülmüyor';
-  if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj' }[d.mod] || d.mod;
+  if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj', KAPALI: 'Uykuda' }[d.mod] || d.mod;
+  if (d.rst) $('dRst').textContent = d.rst;
 }
 
 $('btnPin').onclick = pinGir;
@@ -284,7 +292,17 @@ $('btnVarsayilan').onclick = async () => {
   const c = bekle('OK:AYAR'); await komut('VARSAYILAN'); await c; await ayarlariOku();
 };
 $('btnKapat').onclick = () => {
-  if (confirm('Lamba kapansın mı? Açmak için ters çevir, 3 sn bekle, düzelt (ya da istasyona koy).')) komut('KAPAT');
+  if (confirm('Lamba uyku moduna geçsin mi? Uyandırmak için bu sayfadan "Uykudan uyandır"a basman gerekecek.')) komut('KAPAT');
+};
+$('btnAc').onclick = async () => {
+  try { const c = bekle('OK:AC'); await komut('AC'); await c; }
+  catch (e) { log('Uyandırılamadı: ' + e.message + ' (Bu özellik v4.1 yazılımında var)'); }
+};
+$('btnPilKal').onclick = async () => {
+  const v = $('pilGercek').value.trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(v)) { log('Voltajı 3.95 gibi yaz'); return; }
+  try { const c = bekle('OK:PILKAL'); await komut('PILKAL:' + v); await c; $('pilGercek').value = ''; }
+  catch (e) { log(e.message); }
 };
 
 // ---------- Bluetooth ile güncelleme ----------
@@ -293,7 +311,11 @@ $('btnOta').onclick = async () => {
   const f = $('dosya').files[0];
   if (!f || otaSuruyor) return;
   const veri = new Uint8Array(await f.arrayBuffer());
-  if (veri[0] !== 0xE9) { log('Bu dosya uygulama dosyası değil. "ilk_yukleme" dosyasını değil, "guncelleme" dosyasını seç.'); return; }
+  if (veri[0] !== 0xE9) { log('Bu dosya yazılım dosyası değil.'); return; }
+  // Uygulama imajında 32. bayttan itibaren 0xABCD5432 bulunur; "ilk_yukleme" (birleşik) dosyada bulunmaz
+  if (!(veri[32] === 0x32 && veri[33] === 0x54 && veri[34] === 0xCD && veri[35] === 0xAB)) {
+    log('Bu "ilk_yukleme" dosyası; Bluetooth ile "pardon_v4_guncelleme.bin" dosyasını seç.'); return;
+  }
   otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
   let parca = 512; const bas = Date.now();
   try {

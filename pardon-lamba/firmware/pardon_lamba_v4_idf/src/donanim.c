@@ -191,6 +191,7 @@ void mpu_dusuk_guc(void) {
 }
 
 void mpu_uyut(void) { mpu_yaz(0x6B, 0x40); }
+void mpu_uyandir(void) { mpu_yaz(0x6C, 0x00); mpu_yaz(0x6B, 0x00); }
 
 bool mpu_ivme(float *ax, float *ay, float *az) {
     if (!mpu) return false;

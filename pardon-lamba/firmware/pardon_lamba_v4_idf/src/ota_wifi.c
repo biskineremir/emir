@@ -2,6 +2,8 @@
 #include <string.h>
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_app_desc.h"
+#include "esp_app_format.h"
 #include "esp_wifi.h"
 #include "esp_netif.h"
 #include "esp_event.h"
@@ -13,27 +15,49 @@ static const char *TAG = "ota";
 volatile bool     ota_aktif = false;
 volatile uint32_t ota_alinan = 0, ota_toplam = 0;
 volatile bool     ota_tamam_yeniden_baslat = false;
+volatile bool     ota_pil_yetersiz = false;
+const char       *ota_hata = "";
 
 static esp_ota_handle_t       ota_h;
 static const esp_partition_t *ota_bolum;
 
 // ================= ORTAK OTA =================
 bool ota_baslat(uint32_t boyut) {
-    if (ota_aktif) return false;
+    if (ota_aktif) { ota_hata = "baska guncelleme suruyor"; return false; }
+    if (ota_pil_yetersiz) { ota_hata = "PIL DUSUK - once sarj et"; return false; }
     ota_bolum = esp_ota_get_next_update_partition(NULL);
-    if (!ota_bolum || boyut == 0 || boyut > ota_bolum->size) return false;
+    if (!ota_bolum || boyut == 0 || boyut > ota_bolum->size) { ota_hata = "dosya boyutu uygun degil"; return false; }
     // Sıralı yazma: bölüm baştan silinmez, parça parça silinir -> uzun takılma olmaz
-    if (esp_ota_begin(ota_bolum, OTA_WITH_SEQUENTIAL_WRITES, &ota_h) != ESP_OK) return false;
+    if (esp_ota_begin(ota_bolum, OTA_WITH_SEQUENTIAL_WRITES, &ota_h) != ESP_OK) { ota_hata = "flash hazirlanamadi"; return false; }
     ota_toplam = boyut;
     ota_alinan = 0;
     ota_aktif = true;
+    ota_hata = "";
     ESP_LOGI(TAG, "Guncelleme basladi: %lu bayt -> %s", (unsigned long)boyut, ota_bolum->label);
+    return true;
+}
+
+// İlk parçadaki imaj başlığına bakıp yanlış dosyayı hemen reddet (2 dk yükledikten sonra değil).
+//  0: 0xE9 | 12-13: çip kimliği | 32: uygulama açıklaması sihirli sayısı | 48: sürüm | 80: proje adı
+static bool baslik_uygun(const uint8_t *d, size_t n) {
+    if (n < 112) return true;                          // parça çok küçük: kontrolü esp_ota_end'e bırak
+    if (d[0] != ESP_IMAGE_HEADER_MAGIC) { ota_hata = "bu bir yazilim dosyasi degil"; return false; }
+    uint16_t cip = d[12] | (d[13] << 8);
+    if (cip != CONFIG_IDF_FIRMWARE_CHIP_ID) { ota_hata = "baska bir cip icin derlenmis"; return false; }
+    uint32_t sihir; memcpy(&sihir, d + 32, 4);
+    if (sihir != ESP_APP_DESC_MAGIC_WORD) { ota_hata = "ilk_yukleme dosyasi secilmis, guncelleme dosyasini sec"; return false; }
+    char proje[33] = {0}, surum[33] = {0};
+    memcpy(proje, d + 80, 32); memcpy(surum, d + 48, 32);
+    if (strcmp(proje, esp_app_get_description()->project_name) != 0) { ota_hata = "baska bir urunun yazilimi"; return false; }
+    ESP_LOGI(TAG, "Gelen yazilim: %s %s", proje, surum);
     return true;
 }
 
 bool ota_yaz(const void *veri, size_t n) {
     if (!ota_aktif) return false;
+    if (ota_alinan == 0 && !baslik_uygun(veri, n)) { ESP_LOGW(TAG, "Reddedildi: %s", ota_hata); ota_iptal(); return false; }
     if (ota_alinan + n > ota_toplam || esp_ota_write(ota_h, veri, n) != ESP_OK) {
+        ota_hata = "yazma hatasi";
         ota_iptal();
         return false;
     }
@@ -65,6 +89,16 @@ void ota_gecerli_isaretle(void) {
     }
 }
 
+bool ota_dogrulama_bekliyor(void) {
+    esp_ota_img_states_t d;
+    return esp_ota_get_state_partition(esp_ota_get_running_partition(), &d) == ESP_OK && d == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void ota_geri_don(void) {
+    ESP_LOGE(TAG, "Yeni yazilim saglikli acilmadi, eski yazilima donuluyor");
+    esp_ota_mark_app_invalid_rollback_and_reboot();   // dönmez (geri dönülecek yazılım varsa)
+}
+
 // ================= WI-FI ERİŞİM NOKTASI + WEB SAYFASI =================
 static bool          acik = false;
 static httpd_handle_t sunucu = NULL;
@@ -84,8 +118,9 @@ static const char SAYFA[] =
 "<input id=f type=file accept=.bin><button id=b>Yukle</button><progress id=p value=0 max=1></progress><p id=y></p>"
 "<script>"
 "b.onclick=async()=>{const d=f.files[0];if(!d)return;"
-"const ilk=new Uint8Array(await d.slice(0,1).arrayBuffer());"
-"if(ilk[0]!=0xE9){y.textContent='Bu dosya uygulama dosyasi degil.';return}"
+"const ilk=new Uint8Array(await d.slice(0,36).arrayBuffer());"
+"if(ilk[0]!=0xE9){y.textContent='Bu dosya yazilim dosyasi degil.';return}"
+"if(ilk[32]!=0x32||ilk[33]!=0x54||ilk[34]!=0xCD||ilk[35]!=0xAB){y.textContent='Bu ilk_yukleme dosyasi. guncelleme dosyasini sec.';return}"
 "b.disabled=true;const x=new XMLHttpRequest();x.open('POST','/guncelle');"
 "x.upload.onprogress=e=>{p.value=e.loaded/e.total;y.textContent='%'+(100*e.loaded/e.total|0)};"
 "x.onload=()=>{y.textContent=x.status==200?'Tamam! Lamba yeniden basliyor.':'Hata: '+x.responseText;b.disabled=false};"
@@ -101,7 +136,7 @@ static esp_err_t sayfa_get(httpd_req_t *r) {
 static esp_err_t guncelle_post(httpd_req_t *r) {
     son_islem = millis();
     if (!ota_baslat(r->content_len)) {
-        httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Baslatilamadi (dosya cok buyuk ya da baska guncelleme suruyor)");
+        httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, ota_hata);
         return ESP_FAIL;
     }
     static char tampon[2048];
@@ -111,7 +146,7 @@ static esp_err_t guncelle_post(httpd_req_t *r) {
         if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
         if (n <= 0 || !ota_yaz(tampon, n)) {
             ota_iptal();
-            httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Yazma hatasi");
+            httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, *ota_hata ? ota_hata : "Baglanti hatasi");
             return ESP_FAIL;
         }
         kalan -= n;

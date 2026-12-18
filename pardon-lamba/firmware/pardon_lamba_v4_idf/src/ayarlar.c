@@ -10,7 +10,7 @@
 static const char *TAG = "ayar";
 
 // v2 ile aynı sonuç: (255,98,17) x 60/255 = (60, 23, 4)
-const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234" };
+const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", 10000 };
 ayarlar_t ayar;
 
 #define SINIRLA(x, a, b) ((x) < (a) ? (a) : ((x) > (b) ? (b) : (x)))
@@ -27,6 +27,7 @@ void ayar_dogrula(ayarlar_t *a) {
     a->ledSayisi = SINIRLA(a->ledSayisi, 1, 64);
     a->onayMs    = SINIRLA(a->onayMs, 300, 10000);
     a->gecikmeMs = SINIRLA(a->gecikmeMs, 10000UL, 3600000UL);
+    a->pilKal    = SINIRLA(a->pilKal, 8500, 11500);
     a->ad[sizeof(a->ad) - 1] = 0;
     a->pin[sizeof(a->pin) - 1] = 0;
     if (strlen(a->pin) < 4) strcpy(a->pin, VARSAYILAN.pin);
@@ -50,6 +51,7 @@ void ayar_yukle(void) {
     nvs_get_u16(h, "onay", &ayar.onayMs);
     nvs_get_u32(h, "gec", &ayar.gecikmeMs);
     nvs_get_u8(h, "led", &ayar.ledSayisi);
+    nvs_get_u16(h, "pk", &ayar.pilKal);
     size_t n = sizeof(ayar.ad);
     if (nvs_get_str(h, "ad", ayar.ad, &n) != ESP_OK) strcpy(ayar.ad, VARSAYILAN.ad);
     n = sizeof(ayar.pin);
@@ -70,6 +72,7 @@ void ayar_kaydet(void) {
     nvs_set_u16(h, "onay", ayar.onayMs);
     nvs_set_u32(h, "gec", ayar.gecikmeMs);
     nvs_set_u8(h, "led", ayar.ledSayisi);
+    nvs_set_u16(h, "pk", ayar.pilKal);
     nvs_set_str(h, "ad", ayar.ad);
     nvs_set_str(h, "pin", ayar.pin);
     nvs_commit(h);
