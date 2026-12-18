@@ -115,7 +115,7 @@ static const char SAYFA[] =
 "progress{width:100%;height:16px;margin-top:14px}</style></head><body>"
 "<h2>Pardon Lambasi &ndash; yazilim guncelleme</h2>"
 "<p>.bin dosyasini sec (<b>pardon_v4_guncelleme.bin</b>).</p>"
-"<input id=f type=file accept=.bin><button id=b>Yukle</button><progress id=p value=0 max=1></progress><p id=y></p>"
+"<input id=f type=file><button id=b>Yukle</button><progress id=p value=0 max=1></progress><p id=y></p>"
 "<script>"
 "b.onclick=async()=>{const d=f.files[0];if(!d)return;"
 "const ilk=new Uint8Array(await d.slice(0,36).arrayBuffer());"

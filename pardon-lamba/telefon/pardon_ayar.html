@@ -124,7 +124,7 @@
   <div id="wifiBilgi" class="not gizli"></div>
   <p class="not" style="margin-top:14px">Ya da Bluetooth ile (yavaş, 2–4 dk): <b>pardon_v4_guncelleme.bin</b> dosyasını seç.
      Bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
-  <input id="dosya" type="file" accept=".bin">
+  <input id="dosya" type="file">
   <button id="btnOta" disabled>Güncellemeyi yükle</button>
   <progress id="otaBar" class="gizli" value="0" max="1"></progress>
   <p class="not" id="otaYazi"></p>
@@ -309,10 +309,16 @@ $('btnPilKal').onclick = async () => {
 };
 
 // ---------- Bluetooth ile güncelleme ----------
-$('dosya').onchange = () => { $('btnOta').disabled = !$('dosya').files.length; };
+$('dosya').onchange = () => {
+  const f = $('dosya').files[0];
+  $('btnOta').disabled = !f;
+  if (f) log(`Dosya seçildi: ${f.name} (${(f.size / 1024).toFixed(0)} KB)`);
+};
 $('btnOta').onclick = async () => {
   const f = $('dosya').files[0];
-  if (!f || otaSuruyor) return;
+  if (!f) { log('Önce dosya seç'); return; }
+  if (otaSuruyor) { log('Güncelleme zaten sürüyor'); return; }
+  if (!ch.ota) { log('Lambaya bağlı değilsin, önce Bağlan + PIN'); return; }
   const veri = new Uint8Array(await f.arrayBuffer());
   if (veri[0] !== 0xE9) { log('Bu dosya yazılım dosyası değil.'); return; }
   // Uygulama imajında 32. bayttan itibaren 0xABCD5432 bulunur; "ilk_yukleme" (birleşik) dosyada bulunmaz
@@ -320,10 +326,12 @@ $('btnOta').onclick = async () => {
     log('Bu "ilk_yukleme" dosyası; Bluetooth ile "pardon_v4_guncelleme.bin" dosyasını seç.'); return;
   }
   otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
+  log('Güncelleme başlıyor: lambaya ' + veri.length + ' bayt bildiriliyor…');
   let parca = 512; const bas = Date.now();
   try {
     const hazir = bekle('OTA_HAZIR', 20000);
     await komut('OTA:' + veri.length); await hazir;
+    log('Lamba hazır, dosya gönderiliyor…');
     for (let i = 0; i < veri.length;) {
       const dilim = veri.subarray(i, Math.min(i + parca, veri.length));
       try { await yaz(ch.ota, dilim); }
