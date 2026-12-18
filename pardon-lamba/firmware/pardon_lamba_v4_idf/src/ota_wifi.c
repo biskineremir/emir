@@ -236,7 +236,7 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
     }
     wifi_init_config_t ic = WIFI_INIT_CONFIG_DEFAULT();
     esp_err_t e = esp_wifi_init(&ic);
-    if (e != ESP_OK) return e;
+    if (e != ESP_OK) { ESP_LOGE(TAG, "Wi-Fi init hatasi: %s", esp_err_to_name(e)); return e; }
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
     wifi_config_t w = { 0 };
     strlcpy((char *)w.ap.ssid, ssid, sizeof(w.ap.ssid));
@@ -248,7 +248,10 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
     esp_wifi_set_mode(WIFI_MODE_AP);
     esp_wifi_set_config(WIFI_IF_AP, &w);
     e = esp_wifi_start();
-    if (e != ESP_OK) { esp_wifi_deinit(); return e; }
+    if (e != ESP_OK) { ESP_LOGE(TAG, "Wi-Fi baslatilamadi: %s", esp_err_to_name(e)); esp_wifi_deinit(); return e; }
+    // Telefon lambanın yanında: düşük güç yeter. Tam güçte (~20 dBm) anlık akım 300 mA'yı geçer ve
+    // pilden beslenen kartta voltaj çökmesine (brownout reset) yol açabilir. 40 x 0,25 = 10 dBm.
+    esp_wifi_set_max_tx_power(40);
 
     esp_log_level_set("httpd_uri", ESP_LOG_ERROR);     // yönlendirilen istekler log'u doldurmasın
     esp_log_level_set("httpd_txrx", ESP_LOG_ERROR);

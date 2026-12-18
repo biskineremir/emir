@@ -361,7 +361,11 @@ $('btnWifi').onclick = async () => {
     $('kopyaSifre').onclick = () => kopyala(sifre, 'Şifre');
     $('kopyaAdres').onclick = () => kopyala(adres, 'Adres');
     log('Wi-Fi açıldı: ' + ssid);
-  } catch (e) { log('Wi-Fi açılamadı: ' + e.message); }
+  } catch (e) {
+    log('Wi-Fi açılamadı: ' + e.message);
+    if (/Zaman aşımı/.test(e.message) || !cihaz?.gatt?.connected)
+      log('İPUCU: Lamba Wi-Fi açılırken yeniden başlamış olabilir (pil voltajı yetmiyor). Lambanın USB-C girişine telefon şarj aletini takıp tekrar dene.');
+  }
 };
 $('btnYeniden').onclick = () => komut('YENIDEN');
 $('btnVarsayilan').onclick = async () => {

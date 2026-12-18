@@ -572,10 +572,11 @@ static void komut_isle(const char *k) {
         char ssid[32], sifre[20], c[120];
         snprintf(ssid, sizeof(ssid), "Pardon-%s", ayar.ad);
         snprintf(sifre, sizeof(sifre), "pardon%s", ayar.pin);   // WPA2 için en az 8 karakter
-        if (wifi_ap_baslat(ssid, sifre) == ESP_OK) {
+        esp_err_t we = wifi_ap_baslat(ssid, sifre);
+        if (we == ESP_OK) {
             snprintf(c, sizeof(c), "WIFI:%s|%s|http://192.168.4.1", ssid, sifre);
             ble_cevap(c);
-        } else ble_cevap("HATA:WIFI");
+        } else { snprintf(c, sizeof(c), "HATA:WIFI %s", esp_err_to_name(we)); ble_cevap(c); }
     } else if (!strcmp(k, "WIFI_KAPAT")) {
         wifi_ap_durdur();
         ble_cevap("OK:WIFI_KAPAT");
