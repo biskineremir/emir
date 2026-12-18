@@ -249,9 +249,10 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
     esp_wifi_set_config(WIFI_IF_AP, &w);
     e = esp_wifi_start();
     if (e != ESP_OK) { ESP_LOGE(TAG, "Wi-Fi baslatilamadi: %s", esp_err_to_name(e)); esp_wifi_deinit(); return e; }
-    // Telefon lambanın yanında: düşük güç yeter. Tam güçte (~20 dBm) anlık akım 300 mA'yı geçer ve
-    // pilden beslenen kartta voltaj çökmesine (brownout reset) yol açabilir. 40 x 0,25 = 10 dBm.
-    esp_wifi_set_max_tx_power(40);
+    // ESP32-C3 SuperMini kartlarında yüksek verici gücünde Wi-Fi ağı çoğu zaman hiç görünmez (kart/anten
+    // tasarımı); bilinen çözüm gücü ~8,5 dBm'ye indirmek. Telefon lambanın yanında olduğu için yeter,
+    // ayrıca pilde anlık akımı da düşürür. 34 x 0,25 dBm = 8,5 dBm.
+    esp_wifi_set_max_tx_power(34);
 
     esp_log_level_set("httpd_uri", ESP_LOG_ERROR);     // yönlendirilen istekler log'u doldurmasın
     esp_log_level_set("httpd_txrx", ESP_LOG_ERROR);
