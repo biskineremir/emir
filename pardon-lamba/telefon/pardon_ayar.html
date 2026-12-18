@@ -178,7 +178,7 @@
   </details>
   <button id="btnWifi" style="margin-top:10px">Wi-Fi'yi aç (hızlı güncelleme, ~20 sn)</button>
   <div id="wifiBilgi" class="not gizli"></div>
-  <p class="not" style="margin-top:14px">Ya da Bluetooth ile (yavaş, 2–4 dk): <b>pardon_v4_guncelleme.bin</b> dosyasını seç.
+  <p class="not" style="margin-top:14px">Ya da Bluetooth ile (yavaş: Android ~2–4 dk, iPhone ~5–7 dk): <b>pardon_v4_guncelleme.bin</b> dosyasını seç.
      Bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
   <input id="dosya" type="file">
   <button id="btnOta" disabled>Güncellemeyi yükle</button>
@@ -410,22 +410,38 @@ $('btnOta').onclick = async () => {
   }
   otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
   log('Güncelleme başlıyor: lambaya ' + veri.length + ' bayt bildiriliyor…');
-  let parca = 512; const bas = Date.now();
-  try {
+  let parca = 512, bas = Date.now(), sonYuzde = -10;
+  const zamanli = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('lamba ' + ms / 1000 + ' sn cevap vermedi')), ms))]);
+  const baslat = async () => {
     const hazir = bekle('OTA_HAZIR', 20000);
     await komut('OTA:' + veri.length); await hazir;
+  };
+  try {
+    await baslat();
     log('Lamba hazır, dosya gönderiliyor…');
     for (let i = 0; i < veri.length;) {
       const dilim = veri.subarray(i, Math.min(i + parca, veri.length));
-      try { await yaz(ch.ota, dilim); }
+      try { await zamanli(yaz(ch.ota, dilim), 15000); }
       catch (e) {
-        if (parca > 180 && i === 0) { parca = 180; log('Küçük parçalarla devam ediliyor'); continue; }
+        if (parca > 180 && i === 0) {
+          // iPhone büyük parçayı kabul etmeyebilir. Lambada yarım kalmış olabilecek yazmayı iptal edip
+          // güncellemeyi baştan, küçük parçalarla yeniden başlat (aynı veri iki kez yazılmasın).
+          log('Büyük parça gitmedi (' + e.message + '). Küçük parçalarla baştan başlanıyor…');
+          parca = 180;
+          try { await komut('OTA_IPTAL'); } catch (_) {}
+          await new Promise(r => setTimeout(r, 300));
+          await baslat();
+          bas = Date.now();
+          continue;
+        }
         throw e;
       }
       i += dilim.length;
       $('otaBar').value = i / veri.length;
-      const sn = (Date.now() - bas) / 1000;
-      $('otaYazi').textContent = `%${(100 * i / veri.length).toFixed(0)} – ${(i / 1024 / sn).toFixed(1)} KB/sn`;
+      const sn = (Date.now() - bas) / 1000, hiz = i / sn, kalan = (veri.length - i) / hiz;
+      const yuzde = Math.floor(100 * i / veri.length);
+      $('otaYazi').textContent = `%${yuzde} – ${(hiz / 1024).toFixed(1)} KB/sn – kalan ~${Math.ceil(kalan / 60)} dk`;
+      if (yuzde >= sonYuzde + 10) { sonYuzde = yuzde - yuzde % 10; log(`Gönderilen: %${sonYuzde} (kalan ~${Math.ceil(kalan / 60)} dk)`); }
     }
     const tamam = bekle('OTA_TAMAM', 30000);
     await komut('OTA_BITIR'); await tamam;
