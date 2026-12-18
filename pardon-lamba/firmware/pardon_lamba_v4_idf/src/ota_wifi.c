@@ -8,6 +8,9 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_http_server.h"
+#include "lwip/sockets.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "donanim.h"
 
 static const char *TAG = "ota";
@@ -102,6 +105,7 @@ void ota_geri_don(void) {
 // ================= WI-FI ERİŞİM NOKTASI + WEB SAYFASI =================
 static bool          acik = false;
 static httpd_handle_t sunucu = NULL;
+static esp_netif_t  *ap_netif = NULL;
 static volatile uint32_t son_islem = 0;
 
 bool     wifi_acik(void)      { return acik; }
@@ -114,7 +118,7 @@ static const char SAYFA[] =
 "button{font:inherit;font-weight:600;width:100%;padding:14px;border:0;border-radius:12px;background:#c2410c;color:#fff;margin-top:14px}"
 "progress{width:100%;height:16px;margin-top:14px}</style></head><body>"
 "<h2>Pardon Lambasi &ndash; yazilim guncelleme</h2>"
-"<p>.bin dosyasini sec (<b>pardon_v4_guncelleme.bin</b>).</p>"
+"<p>1) <b>Dosya sec</b> &rarr; Dosyalar'dan <b>pardon_v4_guncelleme.bin</b><br>2) <b>Yukle</b>'ye bas, %100 olana kadar bekle.</p>"
 "<input id=f type=file><button id=b>Yukle</button><progress id=p value=0 max=1></progress><p id=y></p>"
 "<script>"
 "b.onclick=async()=>{const d=f.files[0];if(!d)return;"
@@ -127,10 +131,69 @@ static const char SAYFA[] =
 "x.onerror=()=>{y.textContent='Baglanti hatasi';b.disabled=false};x.send(d)}"
 "</script></body></html>";
 
+// Telefonların "bu Wi-Fi'de internet var mı" kontrolleri. "Var" cevabı verirsek iPhone ağda kalır,
+// "İnternet yok" deyip ağdan çıkmaz ve açılır pencere göstermez.
 static esp_err_t sayfa_get(httpd_req_t *r) {
     son_islem = millis();
+    const char *u = r->uri;
+    if (strstr(u, "hotspot-detect") || strstr(u, "/library/test/success")) {   // Apple
+        httpd_resp_set_type(r, "text/html");
+        return httpd_resp_sendstr(r, "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+    }
+    if (strstr(u, "generate_204") || strstr(u, "gen_204")) {                     // Android
+        httpd_resp_set_status(r, "204 No Content");
+        return httpd_resp_send(r, NULL, 0);
+    }
+    if (strstr(u, "connecttest.txt")) return httpd_resp_sendstr(r, "Microsoft Connect Test");   // Windows
+    if (strstr(u, "ncsi.txt"))        return httpd_resp_sendstr(r, "Microsoft NCSI");
+    if (strstr(u, "favicon"))         { httpd_resp_set_status(r, "204 No Content"); return httpd_resp_send(r, NULL, 0); }
     httpd_resp_set_type(r, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     return httpd_resp_send(r, SAYFA, HTTPD_RESP_USE_STRLEN);
+}
+
+// ---- Küçük DNS sunucusu: her ada lambanın adresini (192.168.4.1) söyler ----
+static volatile bool dns_calisiyor = false;
+static TaskHandle_t  dns_gorev = NULL;
+
+static void dns_dongu(void *arg) {
+    int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(53), .sin_addr.s_addr = htonl(INADDR_ANY) };
+    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof(a)) < 0) {
+        ESP_LOGW(TAG, "DNS baslatilamadi");
+        if (s >= 0) close(s);
+        dns_gorev = NULL; vTaskDelete(NULL); return;
+    }
+    struct timeval to = { .tv_sec = 1, .tv_usec = 0 };
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof(to));
+    esp_netif_ip_info_t ip = { 0 };
+    esp_netif_get_ip_info(ap_netif, &ip);
+    uint8_t b[512];
+    while (dns_calisiyor) {
+        struct sockaddr_in kim; socklen_t kl = sizeof(kim);
+        int n = recvfrom(s, b, sizeof(b) - 16, 0, (struct sockaddr *)&kim, &kl);
+        if (n < 12) continue;
+        if (b[2] & 0x80) continue;                          // cevap paketi: yok say
+        if (((b[4] << 8) | b[5]) != 1) continue;            // tek soru bekliyoruz
+        int i = 12;
+        while (i < n && b[i]) i += b[i] + 1;               // soru adını atla
+        if (i + 5 > n) continue;
+        uint16_t tur = (b[i + 1] << 8) | b[i + 2];
+        int son = i + 5;                                    // sorunun sonu (tür + sınıf dahil)
+        b[2] = 0x81; b[3] = 0x80;                           // cevap, özyinelemeli, hata yok
+        b[6] = 0; b[7] = (tur == 1) ? 1 : 0;                // A sorusuna 1 cevap, diğerlerine 0
+        b[8] = b[9] = b[10] = b[11] = 0;
+        int m = son;
+        if (tur == 1) {
+            const uint8_t cevap[] = { 0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4 };
+            memcpy(b + m, cevap, sizeof(cevap)); m += sizeof(cevap);
+            memcpy(b + m, &ip.ip.addr, 4); m += 4;
+        }
+        sendto(s, b, m, 0, (struct sockaddr *)&kim, kl);
+    }
+    close(s);
+    dns_gorev = NULL;
+    vTaskDelete(NULL);
 }
 
 static esp_err_t guncelle_post(httpd_req_t *r) {
@@ -168,7 +231,7 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
     if (ilk) {
         ESP_ERROR_CHECK(esp_netif_init());
         ESP_ERROR_CHECK(esp_event_loop_create_default());
-        esp_netif_create_default_wifi_ap();
+        ap_netif = esp_netif_create_default_wifi_ap();
         ilk = false;
     }
     wifi_init_config_t ic = WIFI_INIT_CONFIG_DEFAULT();
@@ -187,15 +250,23 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
     e = esp_wifi_start();
     if (e != ESP_OK) { esp_wifi_deinit(); return e; }
 
+    esp_log_level_set("httpd_uri", ESP_LOG_ERROR);     // yönlendirilen istekler log'u doldurmasın
+    esp_log_level_set("httpd_txrx", ESP_LOG_ERROR);
+    esp_log_level_set("httpd_parse", ESP_LOG_ERROR);
     httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
     hc.stack_size = 6144;
     hc.recv_wait_timeout = 10;
+    hc.max_open_sockets = 5;                       // + DNS soketi: lwIP soket sınırına sığsın
+    hc.lru_purge_enable = true;                    // iPhone çok bağlantı açar: eskisini kapat, yenisini kabul et
+    hc.uri_match_fn = httpd_uri_match_wildcard;    // her adres güncelleme sayfasını açsın
     if (httpd_start(&sunucu, &hc) == ESP_OK) {
-        httpd_uri_t a = { .uri = "/", .method = HTTP_GET, .handler = sayfa_get };
         httpd_uri_t b = { .uri = "/guncelle", .method = HTTP_POST, .handler = guncelle_post };
-        httpd_register_uri_handler(sunucu, &a);
+        httpd_uri_t a = { .uri = "/*", .method = HTTP_GET, .handler = sayfa_get };
         httpd_register_uri_handler(sunucu, &b);
-    }
+        httpd_register_uri_handler(sunucu, &a);
+    } else ESP_LOGE(TAG, "Web sunucusu baslatilamadi");
+    dns_calisiyor = true;
+    if (!dns_gorev) xTaskCreate(dns_dongu, "dns", 3072, NULL, 4, &dns_gorev);
     acik = true;
     son_islem = millis();
     ESP_LOGI(TAG, "Wi-Fi acik: %s  ->  http://192.168.4.1", ssid);
@@ -204,6 +275,7 @@ esp_err_t wifi_ap_baslat(const char *ssid, const char *sifre) {
 
 void wifi_ap_durdur(void) {
     if (!acik) return;
+    dns_calisiyor = false;                         // DNS görevi en geç 1 sn'de kendini kapatır
     if (sunucu) { httpd_stop(sunucu); sunucu = NULL; }
     esp_wifi_stop();
     esp_wifi_deinit();

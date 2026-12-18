@@ -38,6 +38,10 @@
   progress { width:100%; height:14px; margin-top:10px; }
   #log { font:12px/1.4 ui-monospace, Menlo, monospace; white-space:pre-wrap; color:var(--soluk); max-height:140px; overflow:auto; margin:0; }
   .gizli { display:none !important; }
+  .rehber { border:1px solid var(--cizgi); border-radius:10px; padding:10px 12px; font-size:14px; }
+  .rehber summary { font-weight:600; cursor:pointer; }
+  .rehber ol, .rehber ul { padding-left:20px; margin:8px 0; }
+  .rehber li { margin:6px 0; }
   .not { font-size:13px; color:var(--soluk); margin:8px 0 0; }
   .uyari { background:#fef3c7; color:#78350f; border-radius:10px; padding:10px; font-size:14px; }
 </style>
@@ -146,7 +150,33 @@
 
 <section id="bolumOta" class="gizli">
   <h2>Yazılım güncelleme</h2>
-  <button id="btnWifi">Wi-Fi ile hızlı güncelle (v4, ~20 sn)</button>
+  <details class="rehber">
+    <summary>Wi-Fi ile güncelleme nasıl yapılır? (adım adım)</summary>
+    <ol>
+      <li><b>Hazırlık:</b> Güncelleme dosyasını (<b>pardon_v4_guncelleme.bin</b>) iPhone'da <b>Dosyalar</b>'a kaydet.
+          Dosyanın adı “ilk_yukleme” olan dosya <u>değil</u>.</li>
+      <li>Lamba açık olsun. Bu sayfada <b>Bağlan</b> → PIN gir.</li>
+      <li>Aşağıdaki <b>Wi-Fi'yi aç</b> düğmesine bas. Altında <b>ağ adı</b> ve <b>şifre</b> çıkar. Lamba Wi-Fi'yi 5 dk açık tutar.</li>
+      <li>iPhone <b>Ayarlar → Wi-Fi</b>: <b>Pardon-…</b> ağına dokun, şifreyi yaz, bağlan.
+          (Uyarı çıkarsa <b>“Bu ağda kal”</b> ya da <b>“İnternet olmadan kullan”</b> seç.)</li>
+      <li><b>Safari</b>'yi aç, adres çubuğuna <b>192.168.4.1</b> yaz, Git. (Aşağıdaki <b>Adresi kopyala</b> düğmesi işini kolaylaştırır.)</li>
+      <li>Açılan sayfada <b>Dosya seç</b> → Dosyalar → <b>pardon_v4_guncelleme.bin</b> → <b>Yükle</b>.
+          Yüzde %100 olunca <b>“Tamam! Lamba yeniden başlıyor”</b> yazar; lamba güncellerken mavi çubuk gösterir.</li>
+      <li>iPhone'u normal Wi-Fi'ne geri bağla. Bluefy'da tekrar <b>Bağlan</b>: “Yazılım” kutusunda yeni sürümü görmelisin.</li>
+    </ol>
+    <p><b>Olmuyorsa:</b></p>
+    <ul>
+      <li><b>Pardon-… ağı listede yok:</b> Lamba uykuya girmiş ya da Wi-Fi 5 dk dolup kapanmış olabilir. Bluefy'da tekrar bağlanıp
+          <b>Wi-Fi'yi aç</b>'a bas. (4.0.0 yazılımda pil bölücüsü takılı değilse lamba 10–15 sn'de uyur: GPIO3'ü 3V3'e bağlayan
+          jumper'ı tak.)</li>
+      <li><b>Safari sayfayı açmıyor:</b> Adresi <b>http://192.168.4.1</b> diye tam yaz. Olmazsa iPhone'da <b>Mobil Veri</b>'yi
+          güncelleme bitene kadar kapat ve tekrar dene.</li>
+      <li><b>“Hata: …” yazıyor:</b> Yanındaki yazıyı not et. “ilk_yukleme dosyası” diyorsa yanlış dosyayı seçmişsin;
+          “PIL DUSUK” diyorsa önce şarj et.</li>
+      <li><b>Yükleme yarıda kesildi:</b> Sorun yok, lamba eski yazılımla açılır. Baştan tekrar dene.</li>
+    </ul>
+  </details>
+  <button id="btnWifi" style="margin-top:10px">Wi-Fi'yi aç (hızlı güncelleme, ~20 sn)</button>
   <div id="wifiBilgi" class="not gizli"></div>
   <p class="not" style="margin-top:14px">Ya da Bluetooth ile (yavaş, 2–4 dk): <b>pardon_v4_guncelleme.bin</b> dosyasını seç.
      Bu sürede telefonu lambanın yanında tut ve ekranı kapatma. Lamba mavi çubukla ilerlemeyi gösterir.</p>
@@ -318,11 +348,20 @@ $('btnWifi').onclick = async () => {
   try {
     const c = bekle('WIFI:', 15000); await komut('WIFI');
     const [ssid, sifre, adres] = (await c).slice(5).split('|');
-    $('wifiBilgi').innerHTML = `1) iPhone <b>Ayarlar → Wi-Fi</b>: <b>${ssid}</b> ağına bağlan, şifre <b>${sifre}</b><br>
-      2) Safari'de <b>${adres}</b> adresini aç<br>3) <b>pardon_v4_guncelleme.bin</b> dosyasını seç → Yükle<br>
-      Wi-Fi 5 dk kullanılmazsa kendiliğinden kapanır.`;
+    $('wifiBilgi').innerHTML = `<b>Wi-Fi açık.</b><br>
+      Ağ adı: <b>${ssid}</b><br>Şifre: <b>${sifre}</b> <button class="ikincil" id="kopyaSifre" style="width:auto;padding:4px 10px;margin-left:6px">Kopyala</button><br>
+      Adres: <b>${adres}</b> <button class="ikincil" id="kopyaAdres" style="width:auto;padding:4px 10px;margin-left:6px">Adresi kopyala</button><br>
+      Şimdi: Ayarlar → Wi-Fi → <b>${ssid}</b> → şifre → bağlan. Sonra Safari → adres çubuğuna yapıştır → dosyayı seç → Yükle.
+      (Adımların tamamı yukarıdaki “nasıl yapılır” bölümünde.)`;
     goster('wifiBilgi', true);
-  } catch (e) { log('Wi-Fi açılamadı: ' + e.message + ' (Bu özellik v4 yazılımında var)'); }
+    const kopyala = async (metin, ne) => {
+      try { await navigator.clipboard.writeText(metin); log(ne + ' kopyalandı'); }
+      catch (_) { log(ne + ': ' + metin + ' (kopyalanamadı, elle yaz)'); }
+    };
+    $('kopyaSifre').onclick = () => kopyala(sifre, 'Şifre');
+    $('kopyaAdres').onclick = () => kopyala(adres, 'Adres');
+    log('Wi-Fi açıldı: ' + ssid);
+  } catch (e) { log('Wi-Fi açılamadı: ' + e.message); }
 };
 $('btnYeniden').onclick = () => komut('YENIDEN');
 $('btnVarsayilan').onclick = async () => {
