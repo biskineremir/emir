@@ -189,6 +189,7 @@
 <section>
   <h2>Kayıt</h2>
   <pre id="log"></pre>
+  <button id="btnLogKopya" class="ikincil" style="margin-top:8px">Kaydı kopyala</button>
 </section>
 
 <script>
@@ -343,6 +344,15 @@ $('btnPinDegis').onclick = async () => {
   catch (e) { log(e.message); }
 };
 
+$('btnLogKopya').onclick = async () => {
+  const metin = $('log').textContent;
+  try { await navigator.clipboard.writeText(metin); alert('Kayıt kopyalandı. Sohbete yapıştırabilirsin.'); }
+  catch (_) {   // pano izni yoksa: metni seçili hâle getir, kullanıcı "Kopyala"ya bassın
+    const r = document.createRange(); r.selectNodeContents($('log'));
+    const sec = getSelection(); sec.removeAllRanges(); sec.addRange(r);
+    alert('Otomatik kopyalanamadı. Kayıt seçildi: üstündeki "Kopyala"ya bas.');
+  }
+};
 $('btnBul').onclick = () => komut('BUL');
 $('btnWifi').onclick = async () => {
   try {
@@ -410,7 +420,11 @@ $('btnOta').onclick = async () => {
   }
   otaSuruyor = true; $('btnOta').disabled = true; goster('otaBar', true);
   log('Güncelleme başlıyor: lambaya ' + veri.length + ' bayt bildiriliyor…');
-  let parca = 512, bas = Date.now(), sonYuzde = -10;
+  // iPhone (Bluefy) Bluetooth paketi küçük (MTU ~185): büyük parça "uzun yazma"ya döner ve takılabiliyor.
+  // iPhone'da baştan küçük parçayla başla; Android/bilgisayarda 512 dene.
+  const iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  let parca = iphone ? 180 : 512, bas = Date.now(), sonYuzde = -10;
+  log('Parça boyutu: ' + parca + ' bayt' + (iphone ? ' (iPhone)' : ''));
   const zamanli = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('lamba ' + ms / 1000 + ' sn cevap vermedi')), ms))]);
   const baslat = async () => {
     const hazir = bekle('OTA_HAZIR', 20000);
@@ -429,7 +443,7 @@ $('btnOta').onclick = async () => {
           log('Büyük parça gitmedi (' + e.message + '). Küçük parçalarla baştan başlanıyor…');
           parca = 180;
           try { await komut('OTA_IPTAL'); } catch (_) {}
-          await new Promise(r => setTimeout(r, 300));
+          await new Promise(r => setTimeout(r, 1000));
           await baslat();
           bas = Date.now();
           continue;
