@@ -277,9 +277,11 @@ static float pil_oku(void) {
 static void pil_guncelle(void) {
     // Bölücü sökülmüşse (ya da okunan değer bir Li-ion için imkânsız derecede düşükse)
     // pil ölçülemiyor demektir: uyarı ve kritik uyku devre dışı, uygulamada pil "yok" görünür.
-    float v = pil_bolucu_var() ? pil_oku() : 0;
+    // Uygulamadan kapatıldıysa da aynı yol: hiç ölçme (pull-down testi de yapılmaz)
+    float v = (ayar.pilOlcum && pil_bolucu_var()) ? pil_oku() : 0;
     if (v < PIL_OLCUM_YOK) {
-        if (son_pil_v != 0) ESP_LOGW(TAG, "Pil olcumu yok (bolucu takili degil) - pil korumasi kapali");
+        if (son_pil_v != 0) ESP_LOGW(TAG, "Pil olcumu yok (%s) - pil korumasi kapali",
+                                     ayar.pilOlcum ? "bolucu takili degil" : "uygulamadan kapatildi");
         son_pil_v = 0; kritik_sayac = 0; pil_zayif = false; ota_pil_yetersiz = false;
         return;
     }
@@ -373,7 +375,9 @@ static void ayar_uygula(char *metin) {
         led_goster(ayar.ledSayisi);
     }
     bool ad_degisti = strcmp(y.ad, ayar.ad) != 0;
+    bool pil_degisti = y.pilOlcum != ayar.pilOlcum;
     ayar = y;                                          // ana döngüde atanır -> animasyonla çakışmaz
+    if (pil_degisti) { pil_guncelle(); durum_gonder(true); }
     if (ad_degisti) { char i[32]; ble_isim_yap(i, sizeof(i)); ble_isim_degistir(i); }
     ayar_metnini_guncelle();
     kayit_bekliyor = true;                             // flash'a yazmayı ertele (art arda değişimler)

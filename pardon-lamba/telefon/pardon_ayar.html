@@ -87,6 +87,8 @@
 <section id="bolumDavranis" class="gizli">
   <h2>Davranış</h2>
   <div class="anahtar"><span>Ses açık</span><input id="ses" type="checkbox"></div>
+  <div class="anahtar"><span>Pil voltajını ölç</span><input id="po" type="checkbox"></div>
+  <p class="not">Kapalıyken pil ölçülmez: düşük pil uyarısı ve "pil bitti" uykusu olmaz. Pil bölücüsü takılı değilse kapat.</p>
   <label for="onay">Ters çevirme onay süresi</label>
   <div class="satir"><input id="onay" type="range" min="500" max="5000" step="100"><span class="deger" id="vOnay"></span></div>
   <label for="gec">Çağrı ne kadar sürünce hızlansın</label>
@@ -204,7 +206,7 @@ function cevapGeldi(s) {
 function durumGeldi(s) {
   const d = ayristir(s);
   if (d.wifi === '0') goster('wifiBilgi', false);
-  if (d.pil) $('dPil').textContent = parseFloat(d.pil) > 0 ? d.pil + ' V' : 'ölçülmüyor';
+  if (d.pil) $('dPil').textContent = parseFloat(d.pil) > 0 ? d.pil + ' V' : ($('po').checked ? 'ölçülemiyor' : 'kapalı');
   if (d.mod) $('dMod').textContent = { NORMAL: 'Normal', CAGRI: 'Çağrı', ISTASYON: 'Şarj', KAPALI: 'Uykuda' }[d.mod] || d.mod;
   if (d.rst) $('dRst').textContent = d.rst;
 }
@@ -228,7 +230,7 @@ async function ayarlariOku() {
   const hex = n => (+n).toString(16).padStart(2, '0');
   $('sariRenk').value = '#' + hex(a.sr) + hex(a.sg) + hex(a.sb);
   $('sariParlak').value = a.sp; $('kirmiziParlak').value = a.kp;
-  $('led').value = a.led; $('ses').checked = a.ses === '1';
+  $('led').value = a.led; $('ses').checked = a.ses === '1'; $('po').checked = a.po !== '0';
   $('onay').value = a.onay; $('gec').value = a.gec; $('ad').value = a.ad || '';
   $('dFw').textContent = a.fw || '–';
   degerleriYaz();
@@ -262,6 +264,7 @@ $('led').oninput = () => { degerleriYaz(); gonderGecikmeli('led', () => 'led=' +
 $('onay').oninput = () => { degerleriYaz(); gonderGecikmeli('onay', () => 'onay=' + $('onay').value); };
 $('gec').oninput = () => { degerleriYaz(); gonderGecikmeli('gec', () => 'gec=' + $('gec').value); };
 $('ses').onchange = () => gonderGecikmeli('ses', () => 'ses=' + ($('ses').checked ? 1 : 0));
+$('po').onchange = () => gonderGecikmeli('po', () => 'po=' + ($('po').checked ? 1 : 0));
 $('ad').onchange = () => {
   let s = $('ad').value.replace(/[;=]/g, '').trim();
   while (enc.encode(s).length > 20) s = s.slice(0, -1);

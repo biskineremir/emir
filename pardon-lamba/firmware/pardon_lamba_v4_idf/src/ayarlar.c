@@ -10,7 +10,7 @@
 static const char *TAG = "ayar";
 
 // v2 ile aynı sonuç: (255,98,17) x 60/255 = (60, 23, 4)
-const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", 10000 };
+const ayarlar_t VARSAYILAN = { 255, 98, 17, 60, 255, true, 1500, 180000, 16, "Masa 1", "1234", true, 10000 };
 ayarlar_t ayar;
 
 #define SINIRLA(x, a, b) ((x) < (a) ? (a) : ((x) > (b) ? (b) : (x)))
@@ -52,6 +52,7 @@ void ayar_yukle(void) {
     nvs_get_u32(h, "gec", &ayar.gecikmeMs);
     nvs_get_u8(h, "led", &ayar.ledSayisi);
     nvs_get_u16(h, "pk", &ayar.pilKal);
+    if (nvs_get_u8(h, "po", &b) == ESP_OK) ayar.pilOlcum = b;
     size_t n = sizeof(ayar.ad);
     if (nvs_get_str(h, "ad", ayar.ad, &n) != ESP_OK) strcpy(ayar.ad, VARSAYILAN.ad);
     n = sizeof(ayar.pin);
@@ -73,6 +74,7 @@ void ayar_kaydet(void) {
     nvs_set_u32(h, "gec", ayar.gecikmeMs);
     nvs_set_u8(h, "led", ayar.ledSayisi);
     nvs_set_u16(h, "pk", ayar.pilKal);
+    nvs_set_u8(h, "po", ayar.pilOlcum ? 1 : 0);
     nvs_set_str(h, "ad", ayar.ad);
     nvs_set_str(h, "pin", ayar.pin);
     nvs_commit(h);
@@ -94,6 +96,7 @@ const char *ayar_ayristir(char *metin, ayarlar_t *y) {
         else if (!strcmp(k, "sp"))   y->sariParlak = SINIRLA(n, 0, 255);
         else if (!strcmp(k, "kp"))   y->kirmiziParlak = SINIRLA(n, 0, 255);
         else if (!strcmp(k, "ses"))  y->ses = (n != 0);
+        else if (!strcmp(k, "po"))   y->pilOlcum = (n != 0);
         else if (!strcmp(k, "onay")) y->onayMs = SINIRLA(n, 300, 10000);
         else if (!strcmp(k, "gec"))  y->gecikmeMs = (uint32_t)SINIRLA(n, 10, 3600) * 1000UL;
         else if (!strcmp(k, "led"))  y->ledSayisi = SINIRLA(n, 1, 64);
@@ -111,8 +114,8 @@ const char *ayar_ayristir(char *metin, ayarlar_t *y) {
 }
 
 int ayar_metne(char *b, size_t n) {
-    return snprintf(b, n, "sr=%u;sg=%u;sb=%u;sp=%u;kp=%u;ses=%u;onay=%u;gec=%lu;led=%u;ad=%s;fw=%s",
+    return snprintf(b, n, "sr=%u;sg=%u;sb=%u;sp=%u;kp=%u;ses=%u;onay=%u;gec=%lu;led=%u;po=%u;ad=%s;fw=%s",
                     ayar.sariR, ayar.sariG, ayar.sariB, ayar.sariParlak, ayar.kirmiziParlak,
                     ayar.ses ? 1 : 0, ayar.onayMs, (unsigned long)(ayar.gecikmeMs / 1000),
-                    ayar.ledSayisi, ayar.ad, FW_SURUM);
+                    ayar.ledSayisi, ayar.pilOlcum ? 1 : 0, ayar.ad, FW_SURUM);
 }

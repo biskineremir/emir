@@ -242,6 +242,7 @@ FT232 seri ekranı (115200) açıkken:
   proje adı (`pardon_lamba`). Yanlış dosya ("ilk_yukleme" ya da başka ürünün yazılımı) hemen reddedilir; telefon sayfası da göndermeden önce bakar.
 - **Pil < 3,50 V iken** (istasyonda değilse) güncelleme başlamaz ("PIL DUSUK"). Pil ölçülemiyorsa (bölücü yok) engel yok.
 - **Sağlık kontrolü:** güncellemeden sonra 30 sn içinde Bluetooth hazır olmazsa eski yazılıma dönülür.
+- **Pil ölçümü aç/kapat (v4.1.1):** Davranış bölümündeki "Pil voltajını ölç" anahtarı (`po=0/1`, NVS `po`). Kapalıyken uyarı, kritik uyku ve OTA pil kontrolü yok.
 - **Pil kalibrasyonu:** `PILKAL:<volt>` ile multimetre değerine göre çarpan (0,85–1,15) NVS'e (`pk`) yazılır.
 - Bilerek eklenmeyenler: imzalı OTA (sonra), coredump bölümü (bölüm tablosu değişir, kablo gerekir), light sleep/DFS (WS2812 zamanlaması).
 - GPIO 2/8/9/20/21 kullanılmadı.
