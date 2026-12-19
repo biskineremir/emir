@@ -1,6 +1,8 @@
 # Lamba üstü QR plakası (3D baskı)
 
-Link: `https://www.instagram.com/sefimlambasi` (QR sürüm 3, hata düzeltme M, 29×29 kare)
+İki set var, ölçüler aynı (Ø45 mm disk, 29×29 mm QR):
+- `instagram/` → `https://www.instagram.com/sefimlambasi` (sürüm 3, 29×29 kare, kare 1,0 mm)
+- `site/` → `https://sefimlambasi.com` (sürüm 2, 25×25 kare, kare 1,16 mm)
 
 | Dosya | Ne |
 |---|---|
@@ -8,6 +10,6 @@ Link: `https://www.instagram.com/sefimlambasi` (QR sürüm 3, hata düzeltme M, 
 | `qr_taban.stl` + `qr_kareler.stl` | Aynı konumda iki parça (çok renkli yazıcı / AMS için) |
 | `qr_lamba.3mf` | İki parça renkli, tek dosyada |
 | `qr_onizleme.png` | Üstten görünüş |
-| `qr_uret.py` | Başka link ya da ölçü için yeniden üret: `python qr_uret.py "<link>"` |
+| `qr_uret.py` | Başka link ya da ölçü için yeniden üret: `python qr_uret.py "<link>" <klasör>` |
 
 Baskı: 0,4 mm nozul, 0,2 mm katman, %100 doluluk, beyaz PLA → 1,2 mm'de duraklat → siyah PLA. Kareler 1,0 mm.
